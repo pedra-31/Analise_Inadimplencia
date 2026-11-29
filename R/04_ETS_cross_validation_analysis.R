@@ -111,7 +111,12 @@ erros_cv <- lapply(funcoes_previsao, function(funcao) {
   erros <- matrix(NA_real_, nrow = length(origens_cv), ncol = h_cv)
   for (i in seq_along(origens_cv)) {
     origem <- origens_cv[i]
-    treino_origem <- serie_treino[seq_len(origem)]
+    # window() preserva a frequencia sazonal da serie; o operador [ perde
+    # esse atributo e faz o ETS interpretar a janela como nao sazonal.
+    treino_origem <- window(
+      serie_treino,
+      end = time(serie_treino)[origem]
+    )
     previsao_origem <- funcao(treino_origem, h_cv)
     observado <- serie_treino[origem + seq_len(h_cv)]
     erros[i, ] <- as.numeric(observado) - as.numeric(previsao_origem$mean)

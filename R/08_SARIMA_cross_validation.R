@@ -222,6 +222,10 @@ previsao_teste <- forecast(ajuste_teste, h = n_teste)
 resultado_teste <- accuracy(previsao_teste, serie_teste)
 
 cat("Modelo selecionado pela validacao cruzada:", melhor_modelo_nome, "\n")
+melhor_modelo <- ajuste_teste
+summary(melhor_modelo)
+qqnorm(melhor_modelo$residuals,
+       main = paste("08 | SARIMA — resíduos:", melhor_modelo_nome))
 print(resultado_teste)
 
 write.csv(
@@ -247,3 +251,32 @@ autoplot(serie_treino, series = "Treino") +
     colour = NULL
   ) +
   theme_minimal()
+
+# Diagnosticos do modelo selecionado pela validacao cruzada.
+residuos <- residuals(melhor_modelo)
+
+autoplot(residuos) +
+  labs(
+    title = paste("08 | SARIMA — resíduos do modelo selecionado por CV:", melhor_modelo_nome),
+    x = "Tempo",
+    y = "Resíduo"
+  ) +
+  theme_minimal()
+
+acf(
+  residuos,
+  lag.max = min(36L, length(residuos) - 1L),
+  main = paste("08 | SARIMA — ACF dos resíduos:", melhor_modelo_nome)
+)
+
+checkresiduals(melhor_modelo)
+
+residuos_validos <- as.numeric(na.omit(residuos))
+if (length(residuos_validos) >= 3L && length(residuos_validos) <= 5000L) {
+  shapiro.test(residuos_validos)
+} else {
+  message("Teste de Shapiro-Wilk nao aplicado: requer entre 3 e 5000 residuos validos.")
+}
+
+cat("AIC do modelo selecionado:", AIC(melhor_modelo), "\n")
+cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")

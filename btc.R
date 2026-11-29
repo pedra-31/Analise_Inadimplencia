@@ -10,14 +10,13 @@ value_column <- "y"
 date_column <- "date"
 series_name <- "BTC"
 series_value_label <- "Valor"
-n_modelos_pre_cv <- 12L
-n_modelos_cv <- 8L
+n_modelos_pre_cv <- 12
+n_modelos_cv <- 8
 nonseasonal_differencing <- 1
-cv_horizon <- 365
 series_file_prefix <- tolower(gsub(
   "_+$", "",
   gsub("^_+", "", gsub("[^[:alnum:]]+", "_",
-                       iconv(series_name, to = "ASCII//TRANSLIT")))
+                       iconv(series_name, to = "ASCII//TRANSIT")))
 ))
 series_output_path <- function(file_name) {
   file.path("data/processed", paste0(series_file_prefix, "_", file_name))
@@ -41,9 +40,9 @@ if (anyNA(datas_serie)) stop("A coluna de datas contém valores inválidos: ", d
 # O CSV do BTC tem observações diárias. A frequência 365 mantém o eixo
 # temporal em anos; o ciclo semanal de 7 observações é usado pelo SARIMA.
 diferencas_dia <- as.integer(diff(datas_serie))
-if (length(diferencas_dia) && all(diferencas_dia == 1L)) {
-  series_frequency <- 365L
-  seasonal_frequency <- 7L
+if (length(diferencas_dia) && all(diferencas_dia == 1)) {
+  series_frequency <- 365
+  seasonal_frequency <- 7
   series_start <- c(
     as.integer(format(datas_serie[1], "%Y")),
     as.integer(format(datas_serie[1], "%j"))
@@ -63,7 +62,7 @@ if (n_serie < max(8, 2 * series_frequency)) {
 }
 
 # Reserva 15% para teste final, com limites compatíveis com séries curtas.
-n_teste <- min(max(1L, floor(n_serie * 0.19)), max(1L, n_serie - 2L * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.19)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 
 #teste_candidatos define a porcentagem reservada para validação em cada corte interno. 
@@ -72,15 +71,18 @@ n_treino <- n_serie - n_teste
 #- 50% para teste → 50% para treino
 #- 80% para teste → 20% para treino
 
-n_teste_candidatos <- sort(unique(pmax(1L, floor(n_treino * c(0.10, 0.20, 0.30)))))
+n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
 n_teste_candidatos <- n_teste_candidatos[
-  n_treino - n_teste_candidatos >= max(8L, 2L * series_frequency)
+  n_treino - n_teste_candidatos >= max(8, 2 * series_frequency)
 ]
-h_cv <- min(cv_horizon, n_treino)
-initial_cv <- min(max(2L * series_frequency, floor(n_treino * 0.60)), n_treino - h_cv)
+h_cv <- n_teste
+# Comeca a validacao apos metade do treino (ou dois ciclos sazonais) e
+# distribui as origens ate o ultimo ponto que permite prever h_cv passos.
+initial_cv <- min(max(2 * seasonal_frequency, floor(n_treino * 0.50)),
+                  n_treino - h_cv)
 initial <- initial_cv
-n_cv_origins <- min(8L, max(1L, n_treino - initial_cv - h_cv + 1L))
-h_futuro <- 2L * series_frequency
+n_cv_origins <- min(8, max(1, n_treino - initial_cv - h_cv + 1))
+h_futuro <- 2 * series_frequency
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
 
 scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",

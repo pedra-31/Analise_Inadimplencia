@@ -94,23 +94,10 @@ if (length(modelos) == 0) {
 # ------------------------------------------------------------
 
 avaliar_modelo <- function(modelo, nome) {
-  
-  # Previsão para o período de teste
-  previsao <- forecast(
-    modelo,
-    h = n_teste
-  )
-  
-  valores_reais <- as.numeric(serie_teste)
-  valores_previstos <- as.numeric(previsao$mean)
-  
-  erros <- valores_reais - valores_previstos
-  
   data.frame(
     modelo = nome,
     AIC = AIC(modelo),
-    BIC = BIC(modelo),
-    RMSE = sqrt(mean(erros^2))
+    BIC = BIC(modelo)
   )
 }
 
@@ -135,10 +122,6 @@ resultados_aic <- resultados |>
 
 print(resultados_aic)
 
-resultados_rmse <- resultados |>
-  arrange(RMSE)
-
-print(resultados_rmse)
 
 # Os melhores modelos da avaliacao inicial seguem para a validacao cruzada.
 arima_shortlist <- ordens_arima[
@@ -172,88 +155,3 @@ arima_shortlist <- head(arima_shortlist, n_modelos_cv)
 write.csv(arima_resultados_n, series_output_path("arima_analise_por_tamanho_teste.csv"), row.names = FALSE)
 write.csv(arima_shortlist, series_output_path("arima_shortlist.csv"), row.names = FALSE)
 
-
-# ============================================================
-# 5.8. SELEÇÃO DO MODELO
-# ============================================================
-
-# Selecao inicial pelo menor RMSE no periodo de teste.
-melhor_nome <- arima_shortlist$modelo[1]
-
-melhor_modelo <- modelos[[melhor_nome]]
-
-cat("Modelo com menor RMSE no teste:", melhor_nome, "\n")
-
-summary(melhor_modelo)
-qqnorm(melhor_modelo$residuals)
-
-
-# ------------------------------------------------------------
-# 5.9 Previsões do modelo selecionado
-# ------------------------------------------------------------
-
-previsao_teste <- forecast(
-  melhor_modelo,
-  h = n_teste
-)
-
-autoplot(previsao_teste) +
-  autolayer(
-    serie_teste,
-    series = "Valores observados"
-  ) +
-  labs(
-    title = paste("05 | ARIMA — melhor modelo da análise inicial:", melhor_nome),
-    subtitle = paste("Série:", series_name, "| Teste final:", n_teste, "observações"),
-    x = "Tempo",
-    y = series_value_label
-  ) +
-  theme_minimal()
-
-
-# ============================================================
-# 5.10. ANÁLISE DOS RESÍDUOS
-# ============================================================
-
-# ------------------------------------------------------------
-# 5.11 Gráfico e ACF dos resíduos
-# ------------------------------------------------------------
-
-residuos <- residuals(melhor_modelo)
-
-autoplot(residuos) +
-  labs(
-    title = paste("05 | ARIMA — resíduos do modelo pré-selecionado:", melhor_nome),
-    x = "Ano",
-    y = "Resíduo"
-  ) +
-  theme_minimal()
-
-acf(
-  residuos,
-  lag.max = 36,
-  main = paste("05 | ARIMA — ACF dos resíduos:", melhor_nome)
-)
-
-
-# ------------------------------------------------------------
-# 5.12 Diagnóstico completo dos resíduos
-# ------------------------------------------------------------
-
-checkresiduals(melhor_modelo)
-
-
-# ------------------------------------------------------------
-# 5.13 Teste de normalidade
-# ------------------------------------------------------------
-
-#Nenhum arima que eu verifiquei passou no teste de normalidade
-shapiro.test(
-  as.numeric(na.omit(residuos))
-)
-
-# ------------------------------------------------------------
-# 5.14 AIC e BIC
-# ------------------------------------------------------------
-print(resultados_rmse[1,"AIC"])
-print(resultados_rmse[1,"BIC"])
