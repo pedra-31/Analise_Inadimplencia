@@ -48,32 +48,16 @@ serie_teste <- window(
 # ------------------------------------------------------------
 
 modelos <- list(
-
-  "ETS(ANN)" = list(
-    model = "ANN",
-    damped = FALSE
-  ),
-
-  "Holt" = list(
-    model = "AAN",
-    damped = FALSE
-  ),
-
-  "Holt amortizado" = list(
-    model = "AAN",
-    damped = TRUE
-  ),
-
-  "Holt-Winters" = list(
-    model = "AAA",
-    damped = FALSE
-  ),
-
-  "Holt-Winters amortizado" = list(
-    model = "AAA",
-    damped = TRUE
-  )
+  "ETS(ANN)" = list(model = "ANN", damped = FALSE),
+  "Holt" = list(model = "AAN", damped = FALSE),
+  "Holt amortizado" = list(model = "AAN", damped = TRUE)
 )
+
+# ets() nao aceita sazonalidade com ciclos acima de 24 observacoes.
+if (frequency(ts_serie) <= 24) {
+  modelos[["Holt-Winters"]] <- list(model = "AAA", damped = FALSE)
+  modelos[["Holt-Winters amortizado"]] <- list(model = "AAA", damped = TRUE)
+}
 
 
 # ------------------------------------------------------------
@@ -116,18 +100,25 @@ funcoes_previsao <- lapply(
 # 4.5 Execução da validação cruzada
 # ------------------------------------------------------------
 
-erros_cv <- lapply(
-  funcoes_previsao,
-  function(funcao) {
+origens_cv <- unique(round(seq(
+  initial,
+  length(serie_treino) - h_cv,
+  length.out = n_cv_origins
+)))
 
-    tsCV(
-      serie_treino,
-      funcao,
-      h = h_cv,
-      initial = initial
-    )
+# Avalia somente as origens configuradas em main.R/btc.R para limitar o custo.
+erros_cv <- lapply(funcoes_previsao, function(funcao) {
+  erros <- matrix(NA_real_, nrow = length(origens_cv), ncol = h_cv)
+  for (i in seq_along(origens_cv)) {
+    origem <- origens_cv[i]
+    treino_origem <- serie_treino[seq_len(origem)]
+    previsao_origem <- funcao(treino_origem, h_cv)
+    observado <- serie_treino[origem + seq_len(h_cv)]
+    erros[i, ] <- as.numeric(observado) - as.numeric(previsao_origem$mean)
   }
-)
+  rownames(erros) <- paste0("origem_", origens_cv)
+  erros
+})
 
 
 # ============================================================
@@ -188,7 +179,7 @@ resultados_cv
 # ------------------------------------------------------------
 
 # O RMSE global mistura erros de várias origens de previsão.
-# Aqui calculamos um RMSE por origem (agregando os h_cv meses)
+# Aqui calculamos um RMSE por origem (agregando os h_cv passos)
 # e medimos quanto esse erro varia ao longo do tempo.
 # Isso ajuda a identificar modelos cujo desempenho depende muito
 # do período usado como janela de teste.

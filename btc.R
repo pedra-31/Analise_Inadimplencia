@@ -12,8 +12,8 @@ series_name <- "BTC"
 series_value_label <- "Valor"
 n_modelos_pre_cv <- 12L
 n_modelos_cv <- 8L
-nonseasonal_differencing <- 2
-cv_horizon <- 24
+nonseasonal_differencing <- 1
+cv_horizon <- 365
 series_file_prefix <- tolower(gsub(
   "_+$", "",
   gsub("^_+", "", gsub("[^[:alnum:]]+", "_",

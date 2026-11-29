@@ -40,204 +40,76 @@ length(serie_teste)
 # Visualizando a separação
 
 # ------------------------------------------------------------
-# 3.4 Construção dos modelos
+# 3.4 Modelos ETS e previsoes para o teste
 # ------------------------------------------------------------
 
-# Suavização exponencial simples
-modelo_ANN <- ets(
-  serie_treino,
-  model = "ANN",
-  damped = FALSE
+ets_sazonal_disponivel <- frequency(serie_treino) <= 24
+nome_ets_auto <- if (ets_sazonal_disponivel) {
+  "ETS automatico"
+} else {
+  "ETS automatico sem sazonalidade"
+}
+
+especificacoes_ets <- list(
+  "ETS(ANN)" = list(model = "ANN", damped = FALSE),
+  "Holt" = list(model = "AAN", damped = FALSE),
+  "Holt amortizado" = list(model = "AAN", damped = TRUE)
 )
+if (ets_sazonal_disponivel) {
+  especificacoes_ets[["Holt-Winters"]] <- list(model = "AAA", damped = FALSE)
+  especificacoes_ets[["Holt-Winters amortizado"]] <- list(model = "AAA", damped = TRUE)
+  especificacoes_ets[[nome_ets_auto]] <- list(model = NULL, damped = FALSE)
+} else {
+  # ZZN escolhe erro e tendencia, mantendo o componente sazonal ausente.
+  especificacoes_ets[[nome_ets_auto]] <- list(model = "ZZN", damped = FALSE)
+}
 
-# Método de Holt
-modelo_AAN <- ets(
-  serie_treino,
-  model = "AAN",
-  damped = FALSE
-)
+modelos <- lapply(especificacoes_ets, function(especificacao) {
+  if (is.null(especificacao$model)) {
+    ets(serie_treino)
+  } else {
+    ets(serie_treino, model = especificacao$model,
+        damped = especificacao$damped)
+  }
+})
+previsoes <- lapply(modelos, forecast, h = n_teste)
 
-# Holt com tendência amortecida
-modelo_AAN_damped <- ets(
-  serie_treino,
-  model = "AAN",
-  damped = TRUE
-)
+for (nome in names(modelos)) summary(modelos[[nome]])
 
-# Holt-Winters com sazonalidade aditiva
-modelo_AAA <- ets(
-  serie_treino,
-  model = "AAA",
-  damped = FALSE
-)
-
-# Holt-Winters com tendência amortecida
-modelo_AAA_damped <- ets(
-  serie_treino,
-  model = "AAA",
-  damped = TRUE
-)
-
-# Modelo ETS escolhido automaticamente pelo forecast
-modelo_auto <- ets(serie_treino)
-
-
-# ------------------------------------------------------------
-# 3.5 Resumo dos modelos
-# ------------------------------------------------------------
-
-summary(modelo_ANN)
-summary(modelo_AAN)
-summary(modelo_AAN_damped)
-summary(modelo_AAA)
-summary(modelo_AAA_damped)
-summary(modelo_auto)
-
-
-# ------------------------------------------------------------
-# 3.6 Previsões para a amostra de teste
-# ------------------------------------------------------------
-
-prev_ANN <- forecast(
-  modelo_ANN,
-  h = n_teste
-)
-
-prev_AAN <- forecast(
-  modelo_AAN,
-  h = n_teste
-)
-
-prev_AAN_damped <- forecast(
-  modelo_AAN_damped,
-  h = n_teste
-)
-
-prev_AAA <- forecast(
-  modelo_AAA,
-  h = n_teste
-)
-
-prev_AAA_damped <- forecast(
-  modelo_AAA_damped,
-  h = n_teste
-)
-
-prev_auto <- forecast(
-  modelo_auto,
-  h = n_teste
-)
-
-
-# ------------------------------------------------------------
-# 3.7 Comparação visual das previsões
-# ------------------------------------------------------------
+# Comparacao visual das previsoes
 
 grafico <- autoplot(serie_treino, series = "Treino") +
-  autolayer(serie_teste, series = "Teste") +
-  autolayer(prev_ANN$mean, series = "ETS(ANN)") +
-  autolayer(prev_AAN$mean, series = "Holt") +
-  autolayer(
-    prev_AAN_damped$mean,
-    series = "Holt amortizado"
-  ) +
-  autolayer(
-    prev_AAA$mean,
-    series = "Holt-Winters"
-  ) +
-  autolayer(
-    prev_AAA_damped$mean,
-    series = "Holt-Winters amortizado"
-  ) +
-  autolayer(
-    prev_auto$mean,
-    series = "ETS automático"
-  ) +
+  autolayer(serie_teste, series = "Teste")
+for (nome in names(previsoes)) {
+  grafico <- grafico + autolayer(previsoes[[nome]]$mean, series = nome)
+}
+grafico <- grafico +
   labs(
-    title = paste("03 | ETS — comparação no teste final:", series_name),
-    subtitle = paste("Horizonte:", n_teste, "observações"),
+    title = paste("03 | ETS — comparacao no teste final:", series_name),
+    subtitle = paste("Horizonte:", n_teste, "observacoes"),
     x = "Tempo",
     y = series_value_label,
     colour = NULL
   ) +
-  scale_colour_discrete(
-    limits = c(
-      "Treino",
-      "Teste",
-      "ETS(ANN)",
-      "Holt",
-      "Holt amortizado",
-      "Holt-Winters",
-      "Holt-Winters amortizado",
-      "ETS automático"
-    )
-  ) +
+  scale_colour_discrete(limits = c("Treino", "Teste", names(previsoes))) +
   theme_minimal()
-
 grafico
 
-
-# ------------------------------------------------------------
-# 3.8 Avaliação das previsões
-# ------------------------------------------------------------
-
-accuracy(prev_ANN, serie_teste)
-accuracy(prev_AAN, serie_teste)
-accuracy(prev_AAN_damped, serie_teste)
-accuracy(prev_AAA, serie_teste)
-accuracy(prev_AAA_damped, serie_teste)
-accuracy(prev_auto, serie_teste)
-
-
-# ------------------------------------------------------------
-# 3.9 Tabela comparativa dos modelos
-# ------------------------------------------------------------
-
-modelos <- list(
-  "ETS(ANN)" = modelo_ANN,
-  "Holt" = modelo_AAN,
-  "Holt amortizado" = modelo_AAN_damped,
-  "Holt-Winters" = modelo_AAA,
-  "Holt-Winters amortizado" = modelo_AAA_damped,
-  "ETS automático" = modelo_auto
-)
-
-previsoes <- list(
-  "ETS(ANN)" = prev_ANN,
-  "Holt" = prev_AAN,
-  "Holt amortizado" = prev_AAN_damped,
-  "Holt-Winters" = prev_AAA,
-  "Holt-Winters amortizado" = prev_AAA_damped,
-  "ETS automático" = prev_auto
-)
+# Metricas e tabela comparativa
 
 resultados <- data.frame()
-
 for (nome in names(modelos)) {
-
-  acc <- accuracy(
-    previsoes[[nome]],
-    serie_teste
-  )
-
-  resultados <- rbind(
-    resultados,
-    data.frame(
-      Modelo = nome,
-      RMSE = acc["Test set", "RMSE"],
-      MAE = acc["Test set", "MAE"],
-      MAPE = acc["Test set", "MAPE"],
-      AICc = modelos[[nome]]$aicc
-    )
-  )
+  acc <- accuracy(previsoes[[nome]], serie_teste)
+  resultados <- rbind(resultados, data.frame(
+    Modelo = nome,
+    RMSE = acc["Test set", "RMSE"],
+    MAE = acc["Test set", "MAE"],
+    MAPE = acc["Test set", "MAPE"],
+    AICc = modelos[[nome]]$aicc
+  ))
 }
-
-resultados <- resultados %>%
-  arrange(RMSE)
-
+resultados <- resultados %>% arrange(RMSE)
 resultados
-
-
 # ============================================================
 # 3.10 DIAGNÓSTICO DO MELHOR MODELO
 # ============================================================
@@ -306,52 +178,16 @@ shapiro_resultado
 # 3.12 Reajuste do melhor modelo em toda a série
 # ------------------------------------------------------------
 
-if (melhor_modelo_nome == "ETS(ANN)") {
-
-  modelo_final <- ets(
-    ts_serie,
-    model = "ANN",
-    damped = FALSE
-  )
-
-} else if (melhor_modelo_nome == "Holt") {
-
-  modelo_final <- ets(
-    ts_serie,
-    model = "AAN",
-    damped = FALSE
-  )
-
-} else if (melhor_modelo_nome == "Holt amortizado") {
-
-  modelo_final <- ets(
-    ts_serie,
-    model = "AAN",
-    damped = TRUE
-  )
-
-} else if (melhor_modelo_nome == "Holt-Winters") {
-
-  modelo_final <- ets(
-    ts_serie,
-    model = "AAA",
-    damped = FALSE
-  )
-
-} else if (melhor_modelo_nome == "Holt-Winters amortizado") {
-
-  modelo_final <- ets(
-    ts_serie,
-    model = "AAA",
-    damped = TRUE
-  )
-
-} else if (melhor_modelo_nome == "ETS automático") {
-
+configuracao_final <- especificacoes_ets[[melhor_modelo_nome]]
+if (is.null(configuracao_final$model)) {
   modelo_final <- ets(ts_serie)
+} else {
+  modelo_final <- ets(
+    ts_serie,
+    model = configuracao_final$model,
+    damped = configuracao_final$damped
+  )
 }
-
-
 # ------------------------------------------------------------
 # 3.13 Previsão futura
 # ------------------------------------------------------------
