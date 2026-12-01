@@ -51,8 +51,8 @@ if (n_serie < max(8, 2 * series_frequency)) {
   stop("Serie curta demais para as analises: ", n_serie, " observacoes.")
 }
 
-# Reserva aproximadamente 19% para o teste final.
-n_teste <- min(max(1, floor(n_serie * 0.19)),
+# Reserva aproximadamente 15% para o teste final.
+n_teste <- min(max(1, floor(n_serie * 0.15)),
                max(1, n_serie - max(8, 2 * seasonal_frequency)))
 n_treino <- n_serie - n_teste
 n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))

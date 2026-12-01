@@ -43,7 +43,7 @@ if (n_serie < max(8, 2 * series_frequency)) {
 }
 
 # Reserva 15% para teste final, com limites compatíveis com séries curtas.
-n_teste <- min(max(1, floor(n_serie * 0.25)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.10)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 
 #teste_candidatos define a porcentagem reservada para validação em cada corte interno. 

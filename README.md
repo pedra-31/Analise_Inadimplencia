@@ -27,3 +27,12 @@ Para reproduzir a preparação da série bruta fornecida, execute `Rscript scrip
 ## Dependências
 
 Pacotes R: `forecast`, `ggplot2` e `tseries`.
+
+
+https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/tsCV
+https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/nsdiffs
+https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/ndiffs
++
+Função para CV
++ 
+Relatório
