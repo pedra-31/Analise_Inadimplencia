@@ -12,7 +12,7 @@
 # 6.1. Separacao entre treino e teste final
 # ------------------------------------------------------------
 
-# n_teste, h_cv e initial sao calculados dinamicamente em main.R.
+# n_teste, h_cv e initial sao calculados dinamicamente em workflow entry point.
 n <- length(ts_serie)
 
 if (n <= n_teste) {
@@ -23,7 +23,7 @@ serie_treino <- window(ts_serie, end = time(ts_serie)[n - n_teste])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n - n_teste + 1])
 
 # ------------------------------------------------------------
-# 6.2. Parametros da validacao cruzada
+# 6.2. Cross-validation settings
 # ------------------------------------------------------------
 
 # As metricas serao calculadas em cada passo de previsao, de 1 ate h_cv.
@@ -32,7 +32,7 @@ if (length(serie_treino) < initial + h_cv) {
 }
 
 # ------------------------------------------------------------
-# 6.3. Modelos ARIMA candidatos
+# 6.3. ARIMA candidate models
 # ------------------------------------------------------------
 
 # Usa somente os melhores modelos encontrados em R/05_ARIMA_analysis.R.
@@ -52,7 +52,7 @@ ajustar_arima <- function(y, especificacao) {
 }
 
 # ------------------------------------------------------------
-# 6.4. Validacao cruzada de origem movel
+# 6.4. Rolling-origin cross-validation
 # ------------------------------------------------------------
 
 # Treino expansivo: em cada origem entram apenas dados anteriores.
@@ -118,7 +118,7 @@ for (m in seq_len(nrow(modelos))) {
 }
 
 # ------------------------------------------------------------
-# 6.5. Metricas por modelo e horizonte
+# 6.5. Metrics by model and horizon
 # ------------------------------------------------------------
 
 # RMSE/MAE agrupados entre origens; desvio padrao/variancia do erro

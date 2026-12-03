@@ -16,7 +16,7 @@
 # 5.2. SEPARAÇÃO ENTRE TREINO E TESTE
 # ============================================================
 
-# n_teste é calculado dinamicamente em main.R.
+# n_teste é calculado dinamicamente em workflow entry point.
 n_total <- length(ts_serie)
 n_treino <- n_total - n_teste
 
@@ -44,7 +44,7 @@ serie_teste <- window(
 # ------------------------------------------------------------
 
 
-# d vem da configuração no main.R, baseada nos testes de estacionariedade.
+# d vem da configuração no workflow entry point, baseada nos testes de estacionariedade.
 # p/q variam de 0 a 3.
 arima_d <- d_order
 ordens_arima <- expand.grid(p = 0:3, q = 0:3)

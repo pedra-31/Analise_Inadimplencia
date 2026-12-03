@@ -19,7 +19,7 @@
 # 3.3 Separação em treino e teste
 # ------------------------------------------------------------
 
-# O tamanho do teste final é calculado em main.R a partir da série.
+# O tamanho do teste final é calculado em workflow entry point a partir da série.
 
 n <- length(ts_serie)
 

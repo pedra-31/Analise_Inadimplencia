@@ -16,7 +16,7 @@
 # 7.2. SEPARAÇÃO ENTRE TREINO E TESTE
 # ============================================================
 
-# n_teste é calculado dinamicamente em main.R.
+# n_teste é calculado dinamicamente em workflow entry point.
 n_total <- length(ts_serie)
 n_treino <- n_total - n_teste
 

@@ -33,14 +33,14 @@ serie_teste <- window(
 # 4.2. VALIDAÇÃO CRUZADA TEMPORAL
 # ============================================================
 
-# Horizonte de previsão definido dinamicamente em main.R.
+# Horizonte de previsão definido dinamicamente em workflow entry point.
 
-# h_cv é definido dinamicamente em main.R.
+# h_cv é definido dinamicamente em workflow entry point.
 
 # Quantidade mínima de observações antes da primeira
 # previsão da validação cruzada.
 
-# initial é definido dinamicamente em main.R.
+# initial é definido dinamicamente em workflow entry point.
 
 
 # ------------------------------------------------------------
@@ -106,7 +106,7 @@ origens_cv <- unique(round(seq(
   length.out = n_cv_origins
 )))
 
-# Avalia somente as origens configuradas em main.R/btc.R para limitar o custo.
+# Avalia somente as origens configuradas em workflow entry point/btc.R para limitar o custo.
 erros_cv <- lapply(funcoes_previsao, function(funcao) {
   erros <- matrix(NA_real_, nrow = length(origens_cv), ncol = h_cv)
   for (i in seq_along(origens_cv)) {
