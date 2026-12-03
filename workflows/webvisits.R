@@ -58,8 +58,8 @@ h_futuro <- 2 * series_frequency
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
 scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
              "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
-             "05_ARIMA_analysis.R", "06_ARIMA_cross_validation_analysis.R",
-             "07_SARIMA_analysis.R", "08_SARIMA_cross_validation_analysis.R")
+             "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
+             "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
 for (script in scripts) {
   message("Executando R/analysis/", script)
   source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)

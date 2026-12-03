@@ -35,7 +35,7 @@ n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.10)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.2)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
 n_teste_candidatos <- n_teste_candidatos[
