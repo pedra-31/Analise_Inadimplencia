@@ -36,7 +36,7 @@ serie_teste <- window(
 
 # Modelo: SARIMA(p, d, q)(P, D, Q)[s]. d vem da configuracao do script de entrada;
 # s usa seasonal_frequency quando definido, ou a frequencia da serie como padrao.
-sarima_d <- nonseasonal_differencing
+sarima_d <- d_order
 sarima_periodo <- if (exists("seasonal_frequency", inherits = TRUE)) {
   seasonal_frequency
 } else {
@@ -46,7 +46,7 @@ ordens_sarima <- expand.grid(
   p = 0:2,
   q = 0:2,
   P = 0:1,
-  D = 0:1,
+  D = D_order,
   Q = 0:1,
   s = sarima_periodo
 )

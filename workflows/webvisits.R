@@ -11,7 +11,6 @@ series_name <- "Visitas unicas"
 series_value_label <- "Visitas unicas"
 n_modelos_pre_cv <- 12
 n_modelos_cv <- 8
-nonseasonal_differencing <- 0
 series_file_prefix <- "webvisits"
 series_output_path <- function(file_name) {
   file.path("data/processed", paste0(series_file_prefix, "_", file_name))
@@ -19,7 +18,7 @@ series_output_path <- function(file_name) {
 
 if (!file.exists(input_file)) {
   stop("Arquivo tratado nao encontrado: ", input_file,
-       ". Execute scripts/prepare_webvisits.R.")
+       ". Execute scripts/preparation/prepare_webvisits.R.")
 }
 
 serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
@@ -31,7 +30,7 @@ datas_serie <- as.Date(serie_dados[[date_column]])
 if (anyNA(datas_serie)) stop("A coluna de datas contem valores invalidos: ", date_column)
 if (length(datas_serie) > 1 && any(as.integer(diff(datas_serie)) != 1)) {
   stop("Esperava datas diarias consecutivas em ", input_file,
-       ". Execute scripts/prepare_webvisits.R para verificar a serie.")
+       ". Execute scripts/preparation/prepare_webvisits.R para verificar a serie.")
 }
 
 # Frequencia 365 posiciona a serie diaria no eixo anual; o ciclo semanal
@@ -74,6 +73,6 @@ scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
              "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
 for (script in scripts) {
-  message("Executando R/", script)
-  source(file.path("R", script), local = .GlobalEnv, print.eval = TRUE)
+  message("Running R/analysis/", script)
+  source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)
 }

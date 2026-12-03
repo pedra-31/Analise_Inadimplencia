@@ -46,7 +46,7 @@ serie_teste <- window(
 
 # d vem da configuração no main.R, baseada nos testes de estacionariedade.
 # p/q variam de 0 a 3.
-arima_d <- nonseasonal_differencing
+arima_d <- d_order
 ordens_arima <- expand.grid(p = 0:3, q = 0:3)
 ordens_arima$nome <- with(
   ordens_arima,

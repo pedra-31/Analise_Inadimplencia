@@ -33,11 +33,16 @@ autoplot(ts_serie) +
 # ------------------------------------------------------------
 
 n_treino <- n_serie - n_teste
-serie_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
+ts_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n_treino + 1L])
 
+# Estimate differencing orders from the training series.
+d_order <- forecast::ndiffs(ts_treino, max.d = 2)
+D_order <- forecast::nsdiffs(ts_treino, max.D = 1)
+message("Estimated differencing orders: d = ", d_order, ", D = ", D_order)
+
 autoplot(ts_serie, series = series_name) +
-  autolayer(serie_treino, series = "Treino") +
+  autolayer(ts_treino, series = "Treino") +
   autolayer(serie_teste, series = "Teste final") +
   labs(
     title = paste("01 | Separação treino/teste —", series_name),

@@ -12,7 +12,6 @@ series_name <- "BTC"
 series_value_label <- "Valor"
 n_modelos_pre_cv <- 12
 n_modelos_cv <- 8
-nonseasonal_differencing <- 1
 series_file_prefix <- tolower(gsub(
   "_+$", "",
   gsub("^_+", "", gsub("[^[:alnum:]]+", "_",
@@ -24,7 +23,7 @@ series_output_path <- function(file_name) {
 
 if (!file.exists(input_file)) {
   stop("Arquivo tratado não encontrado: ", input_file,
-       ". Execute scripts/prepare_btc.R ou ajuste input_file.")
+       ". Execute scripts/preparation/prepare_btc.R ou ajuste input_file.")
 }
 
 serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
@@ -49,7 +48,7 @@ if (length(diferencas_dia) && all(diferencas_dia == 1)) {
   )
 } else {
   stop("Esperava datas BTC diárias consecutivas em ", input_file,
-       ". Verifique scripts/prepare_btc.R e o CSV tratado.")
+       ". Verifique scripts/preparation/prepare_btc.R e o CSV tratado.")
 }
 
 ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
@@ -90,6 +89,6 @@ scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
              "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
 for (script in scripts) {
-  message("Executando R/", script)
-  source(file.path("R", script), local = .GlobalEnv, print.eval = TRUE)
+  message("Running R/analysis/", script)
+  source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)
 }
