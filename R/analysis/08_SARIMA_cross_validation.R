@@ -1,5 +1,5 @@
 # ============================================================
-# TIME-SERIES CROSS-VALIDATION SARIMA
+# VALIDACAO CRUZADA TEMPORAL DE MODELOS SARIMA
 # ============================================================
 
 # library(forecast)
@@ -9,7 +9,7 @@
 
 
 # ------------------------------------------------------------
-# 8.1. Train/test split entre treino e teste final
+# 8.1. Separacao entre treino e teste final
 # ------------------------------------------------------------
 
 # n_teste, h_cv e initial são calculados dinamicamente em workflow entry point.
@@ -23,7 +23,7 @@ serie_treino <- window(ts_serie, end = time(ts_serie)[n - n_teste])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n - n_teste + 1])
 
 # ------------------------------------------------------------
-# 8.2. Cross-validation settings
+# 8.2. Parametros da validacao cruzada
 # ------------------------------------------------------------
 
 # As metricas serao calculadas em cada passo de previsao, de 1 ate h_cv.
@@ -32,7 +32,7 @@ if (length(serie_treino) < initial + h_cv) {
 }
 
 # ------------------------------------------------------------
-# 8.3. SARIMA candidate models
+# 8.3. Modelos SARIMA candidatos
 # ------------------------------------------------------------
 
 # Usa somente os melhores modelos encontrados em R/07_SARIMA_analysis.R.
@@ -56,7 +56,7 @@ ajustar_sarima <- function(y, especificacao) {
 }
 
 # ------------------------------------------------------------
-# 8.4. Rolling-origin cross-validation
+# 8.4. Validacao cruzada de origem movel
 # ------------------------------------------------------------
 
 # Treino expansivo: em cada origem entram apenas dados anteriores.
@@ -122,7 +122,7 @@ for (m in seq_len(nrow(modelos))) {
 }
 
 # ------------------------------------------------------------
-# 8.5. Metrics by model and horizon
+# 8.5. Metricas por modelo e horizonte
 # ------------------------------------------------------------
 
 # RMSE/MAE agrupados entre origens; desvio padrao/variancia do erro
