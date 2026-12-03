@@ -118,7 +118,7 @@ for (m in seq_len(nrow(modelos))) {
 }
 
 # ------------------------------------------------------------
-# 6.5. Metrics by model and horizon
+# 6.5. Metricas por modelo e horizonte
 # ------------------------------------------------------------
 
 # RMSE/MAE agrupados entre origens; desvio padrao/variancia do erro
