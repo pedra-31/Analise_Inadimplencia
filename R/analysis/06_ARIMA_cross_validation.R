@@ -7,6 +7,8 @@
 # library(dplyr)
 # library(tseries)
 
+source(file.path("R", "utils", "time_series_cv.R"), local = TRUE)
+
 
 # ------------------------------------------------------------
 # 6.1. Separacao entre treino e teste final
@@ -56,66 +58,19 @@ ajustar_arima <- function(y, especificacao) {
 # ------------------------------------------------------------
 
 # Treino expansivo: em cada origem entram apenas dados anteriores.
-# As origens sao espaçadas para limitar o custo dos ajustes.
-origens <- unique(round(seq(initial, length(serie_treino) - h_cv,
-                            length.out = n_cv_origins)))
-
-erros_cv <- array(
-  NA_real_,
-  dim = c(nrow(modelos), length(origens), h_cv),
-  dimnames = list(
-    modelo = modelos$nome,
-    origem = paste0("origem_", origens),
-    horizonte = paste0("h", seq_len(h_cv))
-  )
-)
-
-total_ajustes <- nrow(modelos) * length(origens)
-contador_ajustes <- 0L
-
-for (m in seq_len(nrow(modelos))) {
-  for (i in seq_along(origens)) {
-    fim_treino <- origens[i]
-    treino_origem <- serie_treino[seq_len(fim_treino)]
-    observado <- as.numeric(
-      serie_treino[(fim_treino + 1):(fim_treino + h_cv)]
-    )
-
-    ajuste <- tryCatch(
-      ajustar_arima(treino_origem, modelos[m, ]),
-      error = function(e) {
-        message(
-          "Falha em ", modelos$nome[m], " na origem ", fim_treino,
-          ": ", conditionMessage(e)
-        )
-        NULL
-      }
-    )
-
-    if (!is.null(ajuste)) {
-      previsto <- tryCatch(
-        as.numeric(forecast(ajuste, h = h_cv)$mean),
-        error = function(e) {
-          message(
-            "Falha ao prever com ", modelos$nome[m], " na origem ",
-            fim_treino, ": ", conditionMessage(e)
-          )
-          NULL
-        }
-      )
-
-      if (!is.null(previsto) && length(previsto) == h_cv) {
-        erros_cv[m, i, ] <- observado - previsto
-      }
-    }
-
-    contador_ajustes <- contador_ajustes + 1L
-    message(
-      "Ajuste ", contador_ajustes, "/", total_ajustes,
-      " concluido: ", modelos$nome[m], ", origem ", fim_treino, "."
-    )
+cv_arima <- executar_cv_temporal(
+  serie_treino = serie_treino,
+  modelos = modelos,
+  initial = initial,
+  h = h_cv,
+  n_origins = n_cv_origins,
+  ajustar_prever = function(y, especificacao, h) {
+    ajuste <- ajustar_arima(y, especificacao)
+    as.numeric(forecast(ajuste, h = h)$mean)
   }
-}
+)
+origens <- cv_arima$origens
+erros_cv <- cv_arima$erros
 
 # ------------------------------------------------------------
 # 6.5. Metricas por modelo e horizonte

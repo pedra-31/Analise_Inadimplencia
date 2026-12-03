@@ -10,6 +10,8 @@
 # library(forecast)
 # library(ggplot2)
 
+source(file.path("R", "utils", "time_series_cv.R"), local = TRUE)
+
 
 # As últimas n_teste observações ficam completamente fora
 # da escolha do modelo.
@@ -100,30 +102,36 @@ funcoes_previsao <- lapply(
 # 4.5 Execução da validação cruzada
 # ------------------------------------------------------------
 
-origens_cv <- unique(round(seq(
-  initial,
-  length(serie_treino) - h_cv,
-  length.out = n_cv_origins
-)))
-
-# Avalia somente as origens configuradas em workflow entry point/btc.R para limitar o custo.
-erros_cv <- lapply(funcoes_previsao, function(funcao) {
-  erros <- matrix(NA_real_, nrow = length(origens_cv), ncol = h_cv)
-  for (i in seq_along(origens_cv)) {
-    origem <- origens_cv[i]
-    # window() preserva a frequencia sazonal da serie; o operador [ perde
-    # esse atributo e faz o ETS interpretar a janela como nao sazonal.
-    treino_origem <- window(
-      serie_treino,
-      end = time(serie_treino)[origem]
-    )
-    previsao_origem <- funcao(treino_origem, h_cv)
-    observado <- serie_treino[origem + seq_len(h_cv)]
-    erros[i, ] <- as.numeric(observado) - as.numeric(previsao_origem$mean)
+# Avalia somente as origens configuradas no workflow para limitar o custo.
+modelos_cv <- data.frame(
+  nome = names(modelos),
+  stringsAsFactors = FALSE
+)
+cv_ets <- executar_cv_temporal(
+  serie_treino = serie_treino,
+  modelos = modelos_cv,
+  initial = initial,
+  h = h_cv,
+  n_origins = n_cv_origins,
+  preservar_ts = TRUE,
+  ajustar_prever = function(y, especificacao, h) {
+    funcao <- funcoes_previsao[[especificacao$nome]]
+    as.numeric(funcao(y, h)$mean)
   }
-  rownames(erros) <- paste0("origem_", origens_cv)
-  erros
-})
+)
+origens_cv <- cv_ets$origens
+erros_cv_array <- cv_ets$erros
+erros_cv <- setNames(
+  lapply(seq_along(modelos), function(i) {
+    matrix(
+      erros_cv_array[i, , ],
+      nrow = length(origens_cv),
+      ncol = h_cv,
+      dimnames = list(dimnames(erros_cv_array)$origem, NULL)
+    )
+  }),
+  names(modelos)
+)
 
 
 # ============================================================
