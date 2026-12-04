@@ -198,9 +198,6 @@ acf(
   main = paste("07 | SARIMA — ACF dos resíduos:", melhor_nome)
 )
 
-# Diagnóstico gráfico e teste de Ljung-Box para autocorrelação residual.
-checkresiduals(melhor_modelo)
-
 # Avaliação da normalidade dos resíduos (Shapiro-Wilk aceita até 5.000 valores).
 residuos_validos <- as.numeric(na.omit(residuos))
 if (length(residuos_validos) >= 3 && length(residuos_validos) <= 5000) {
@@ -217,39 +214,3 @@ cat("AIC do melhor modelo:", AIC(melhor_modelo), "\n")
 cat("BIC do melhor modelo:", BIC(melhor_modelo), "\n")
 
 
-# ------------------------------------------------------------
-# 7.7 PREVISÃO FUTURA
-# ------------------------------------------------------------
-
-
-h_futuro <- 24
-
-previsao_futura <- forecast(
-  melhor_modelo,
-  h = h_futuro
-)
-
-
-# ------------------------------------------------------------
-# 7.8 Gráfico da previsão
-# ------------------------------------------------------------
-
-autoplot(
-  previsao_futura
-) +
-  autolayer(
-    ts_serie,
-    series = "Observado"
-  ) +
-  labs(
-    title = paste(
-      "07 | SARIMA — previsão futura após ajuste na série completa:",
-      melhor_nome
-    ),
-    subtitle = series_name,
-    x = "Tempo",
-    y = series_value_label,
-    colour = NULL,
-    fill = NULL
-  ) +
-  theme_minimal()

@@ -231,3 +231,19 @@ if (length(residuos_validos) >= 3L && length(residuos_validos) <= 5000L) {
 
 cat("AIC do modelo selecionado:", AIC(melhor_modelo), "\n")
 cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")
+
+# Reajuste na serie completa e previsao para o futuro.
+modelo_final <- ajustar_arima(ts_serie, melhor_especificacao)
+previsao_futura <- forecast(modelo_final, h = h_futuro)
+
+autoplot(previsao_futura) +
+  autolayer(ts_serie, series = "Observado") +
+  labs(
+    title = paste("06 | ARIMA | Previsao futura:", melhor_modelo_nome),
+    subtitle = series_name,
+    x = "Tempo",
+    y = series_value_label,
+    colour = NULL,
+    fill = NULL
+  ) +
+  theme_minimal()

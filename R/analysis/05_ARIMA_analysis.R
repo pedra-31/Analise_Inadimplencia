@@ -155,3 +155,20 @@ arima_shortlist <- head(arima_shortlist, n_modelos_cv)
 write.csv(arima_resultados_n, series_output_path("arima_analise_por_tamanho_teste.csv"), row.names = FALSE)
 write.csv(arima_shortlist, series_output_path("arima_shortlist.csv"), row.names = FALSE)
 
+# Melhor modelo da lista refinada e sua previsao no teste final.
+melhor_modelo_nome <- arima_shortlist$modelo[1]
+melhor_modelo <- modelos[[melhor_modelo_nome]]
+previsao_teste <- forecast(melhor_modelo, h = n_teste)
+
+autoplot(serie_treino, series = "Treino") +
+  autolayer(serie_teste, series = "Teste") +
+  autolayer(previsao_teste$mean, series = melhor_modelo_nome) +
+  labs(
+    title = paste("05 | ARIMA | Melhor modelo para o teste:", melhor_modelo_nome),
+    subtitle = paste("Teste final:", n_teste, "observacoes"),
+    x = "Tempo",
+    y = series_value_label,
+    colour = NULL
+  ) +
+  theme_minimal()
+
