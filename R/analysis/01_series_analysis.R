@@ -35,10 +35,29 @@ n_treino <- n_serie - n_teste
 ts_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n_treino + 1L])
 
-# Estimate differencing orders from the training series.
-d_order <- forecast::ndiffs(ts_treino, max.d = 2)
+# Estimate or override the nonseasonal differencing order from the workflow.
+if (!exists("nonseasonal_differencing", inherits = TRUE)) {
+  nonseasonal_differencing <- -1L
+}
+if (!is.numeric(nonseasonal_differencing) ||
+    length(nonseasonal_differencing) != 1L ||
+    is.na(nonseasonal_differencing) ||
+    !is.finite(nonseasonal_differencing) ||
+    nonseasonal_differencing < -1 ||
+    nonseasonal_differencing != as.integer(nonseasonal_differencing)) {
+  stop("nonseasonal_differencing deve ser -1 ou um inteiro nao negativo.")
+}
+d_order <- if (nonseasonal_differencing == -1) {
+  forecast::ndiffs(ts_treino, max.d = 2)
+} else {
+  as.integer(nonseasonal_differencing)
+}
 D_order <- forecast::nsdiffs(ts_treino, max.D = 1)
-message("Estimated differencing orders: d = ", d_order, ", D = ", D_order)
+message(
+  "Differencing orders: d = ", d_order,
+  if (nonseasonal_differencing == -1) " (automatic)" else " (forced)",
+  ", D = ", D_order
+)
 
 autoplot(ts_serie, series = series_name) +
   autolayer(ts_treino, series = "Treino") +

@@ -7,7 +7,8 @@
 #   modelos: data.frame com uma linha por modelo e as respectivas especificacoes.
 #   initial: numero de observacoes da serie_treino usadas antes da primeira origem.
 #   h: quantidade de passos previstos em cada origem.
-#   n_origins: numero maximo de origens a avaliar; sao limitadas as origens validas.
+#   n_origins: quantidade de pontos usada para distribuir as origens entre
+#               initial e o ultimo ponto que ainda permite prever h passos.
 #   ajustar_prever: funcao(y, especificacao, h) que ajusta o modelo e devolve
 #                   exatamente h valores previstos para a serie y.
 #   coluna_nome: nome da coluna de modelos que identifica cada modelo no resultado.
@@ -53,10 +54,12 @@ executar_cv_temporal <- function(
     stop("ajustar_prever deve ser uma funcao.")
   }
 
+  # Mantem a mesma geracao de origens usada originalmente nos scripts 06 e 08.
+  # unique() remove repeticoes que podem surgir apos arredondar a sequencia.
   origens <- unique(round(seq(
     initial,
     n_treino - h,
-    length.out = min(as.integer(n_origins), n_treino - h - initial + 1)
+    length.out = as.integer(n_origins)
   )))
   nomes <- as.character(modelos[[coluna_nome]])
   erros <- array(
@@ -80,9 +83,11 @@ executar_cv_temporal <- function(
       } else {
         serie_treino[seq_len(origem)]
       }
-      observado <- as.numeric(serie_treino[origem + seq_len(h)])
+      observado <- as.numeric(
+        serie_treino[(origem + 1L):(origem + h)]
+      )
       previsto <- tryCatch(
-        as.numeric(ajustar_prever(treino_origem, modelos[m, , drop = FALSE], h)),
+        as.numeric(ajustar_prever(treino_origem, modelos[m, ], h)),
         error = function(e) {
           message(
             "Falha em ", nomes[m], " na origem ", origem, ": ",

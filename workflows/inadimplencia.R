@@ -10,6 +10,7 @@ value_column <- "y"                  # valor modelado
 series_start <- c(2011, 3)            # ano e mes da primeira observacao
 series_frequency <- 12                # observacoes por ano
 seasonal_frequency <- 12              # ciclo anual mensal
+nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "Inadimplencia"
 series_value_label <- "Valor"
 series_file_prefix <- "inadimplencia" # prefixo dos arquivos gerados
@@ -35,7 +36,7 @@ n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.2)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.1)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
 n_teste_candidatos <- n_teste_candidatos[

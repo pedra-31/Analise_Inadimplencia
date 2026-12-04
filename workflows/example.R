@@ -25,6 +25,8 @@
 # seasonal_frequency <- 7 (ciclo semanal) e derive series_start da primeira
 # data usando ano e dia do ano. Confira as datas antes de criar o objeto ts.
 #
+# nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
+#
 # 3. Configure nomes de saida e tamanhos das listas de modelos.
 # n_modelos_pre_cv <- 12 # candidatos levados da analise inicial para refinamento
 # n_modelos_cv <- 8      # candidatos enviados a validacao cruzada

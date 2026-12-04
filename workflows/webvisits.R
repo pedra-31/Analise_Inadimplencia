@@ -10,6 +10,7 @@ value_column <- "y"                                  # valor modelado
 date_column <- "date"                                # data de cada observacao
 series_frequency <- 365                                # eixo temporal diario em anos
 seasonal_frequency <- 7                                 # ciclo semanal para SARIMA
+nonseasonal_differencing <- -1                        # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "Visitas unicas"
 series_value_label <- "Visitas unicas"
 series_file_prefix <- "webvisits"
@@ -43,8 +44,7 @@ n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.15)),
-               max(1, n_serie - max(8, 2 * seasonal_frequency)))
+n_teste <- min(max(1, floor(n_serie * 0.10)), max(1, n_serie - max(8, 2 * seasonal_frequency)))
 n_treino <- n_serie - n_teste
 n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
 n_teste_candidatos <- n_teste_candidatos[
