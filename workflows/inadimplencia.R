@@ -44,7 +44,7 @@ n_teste_candidatos <- n_teste_candidatos[
 ]
 h_cv <- n_teste
 initial <- min(max(2 * seasonal_frequency, floor(n_treino * 0.50)), n_treino - h_cv)
-n_cv_origins <- min(8, max(1, n_treino - initial - h_cv + 1))
+n_cv_origins <- min(12, max(1, n_treino - initial - h_cv + 1))
 h_futuro <- 2 * series_frequency
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
