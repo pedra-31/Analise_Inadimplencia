@@ -78,6 +78,7 @@ executar_cv_temporal <- function(
   for (m in seq_len(nrow(modelos))) {
     for (i in seq_along(origens)) {
       origem <- origens[i]
+      previsao_valida <- FALSE
       treino_origem <- if (preservar_ts) {
         window(serie_treino, end = time(serie_treino)[origem])
       } else {
@@ -87,7 +88,11 @@ executar_cv_temporal <- function(
         serie_treino[(origem + 1L):(origem + h)]
       )
       previsto <- tryCatch(
-        as.numeric(ajustar_prever(treino_origem, modelos[m, ], h)),
+        as.numeric(ajustar_prever(
+          treino_origem,
+          modelos[m, , drop = FALSE],
+          h
+        )),
         error = function(e) {
           message(
             "Falha em ", nomes[m], " na origem ", origem, ": ",
@@ -100,6 +105,7 @@ executar_cv_temporal <- function(
       if (!is.null(previsto) && length(previsto) == h &&
           length(observado) == h) {
         erros[m, i, ] <- observado - previsto
+        previsao_valida <- TRUE
       } else if (!is.null(previsto)) {
         message(
           "Previsao invalida para ", nomes[m], " na origem ", origem,
@@ -109,8 +115,9 @@ executar_cv_temporal <- function(
 
       contador_ajustes <- contador_ajustes + 1
       message(
-        "Ajuste ", contador_ajustes, "/", total_ajustes,
-        " concluido: ", nomes[m], ", origem ", origem, "."
+        "Avaliacao ", contador_ajustes, "/", total_ajustes,
+        " concluida: ", nomes[m], ", origem ", origem,
+        if (previsao_valida) " (previsao valida)." else " (sem previsao valida)."
       )
     }
   }

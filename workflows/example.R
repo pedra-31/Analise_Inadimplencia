@@ -34,6 +34,8 @@
 # series_output_path <- function(file_name) {
 #   file.path("data/processed", paste0(series_file_prefix, "_", file_name))
 # }
+# source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
+# source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
 #
 # 4. Le, valida as datas diarias consecutivas e monta a serie temporal.
 # serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
@@ -61,6 +63,8 @@
 # for (script in scripts) {
 #   source(file.path("R", "analysis", script), local = .GlobalEnv)
 # }
+# source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
+# generate_series_report(series_file_prefix, series_name)
 #
 # Ajuste os parametros ao calendario e ao tamanho da serie. Verifique os nomes
 # dos objetos usados pelos scripts de analise antes de adicionar um workflow.

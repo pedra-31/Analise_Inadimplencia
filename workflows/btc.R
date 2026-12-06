@@ -56,6 +56,8 @@ n_cv_origins <- min(8, max(1, n_treino - initial - h_cv + 1))
 h_futuro <- 2 * series_frequency
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
+source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
+source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
 scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
              "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
@@ -64,3 +66,5 @@ for (script in scripts) {
   message("Executando R/analysis/", script)
   source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)
 }
+source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
+generate_series_report(series_file_prefix, series_name)

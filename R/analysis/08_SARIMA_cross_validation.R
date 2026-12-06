@@ -119,6 +119,7 @@ rownames(resumo_cv) <- NULL
 
 print(resultados_horizonte, row.names = FALSE)
 print(resumo_cv, row.names = FALSE)
+save_stage_table(resumo_cv, 8, "validacao_cruzada_sarima")
 
 # ------------------------------------------------------------
 # 8.6. Salvamento dos resultados da validacao cruzada
@@ -152,6 +153,7 @@ grafico_cv <- ggplot(
   theme_minimal()
 
 print(grafico_cv)
+save_series_plot(grafico_cv, "08_SARIMA_cross_validation_plot_00")
 
 # ------------------------------------------------------------
 # 8.7. Avaliacao unica no teste final
@@ -178,10 +180,16 @@ resultado_teste <- accuracy(previsao_teste, serie_teste)
 
 cat("Modelo selecionado pela validacao cruzada:", melhor_modelo_nome, "\n")
 melhor_modelo <- ajuste_teste
-summary(melhor_modelo)
+summary_melhor_modelo <- summary(melhor_modelo)
+print(summary_melhor_modelo)
+save_stage_text(capture.output(print(summary_melhor_modelo)), 8, "summary_sarima_selecionado_cv")
 qqnorm(melhor_modelo$residuals,
        main = paste("08 | SARIMA — resíduos:", melhor_modelo_nome))
+save_last_base_plot("08_SARIMA_cross_validation_base_qqnorm_01")
 print(resultado_teste)
+metricas_teste <- as.data.frame(resultado_teste["Test set", , drop = FALSE])
+metricas_teste$modelo <- melhor_modelo_nome
+save_stage_table(metricas_teste, 8, "metricas_teste_final_sarima")
 
 write.csv(
   data.frame(
@@ -206,6 +214,7 @@ autoplot(serie_treino, series = "Treino") +
     colour = NULL
   ) +
   theme_minimal()
+save_last_series_plot("08_SARIMA_cross_validation_plot_01")
 
 # Diagnosticos do modelo selecionado pela validacao cruzada.
 residuos <- residuals(melhor_modelo)
@@ -217,27 +226,38 @@ autoplot(residuos) +
     y = "Resíduo"
   ) +
   theme_minimal()
+save_last_series_plot("08_SARIMA_cross_validation_plot_02")
 
 acf(
   residuos,
   lag.max = min(36L, length(residuos) - 1L),
   main = paste("08 | SARIMA — ACF dos resíduos:", melhor_modelo_nome)
 )
+save_last_base_plot("08_SARIMA_cross_validation_base_acf_01")
 
-checkresiduals(melhor_modelo)
+diagnostico_residuos <- capture.output(checkresiduals(melhor_modelo))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 8, "diagnostico_residuos_sarima")
+save_last_base_plot("08_SARIMA_cross_validation_base_checkresiduals_01")
 
 residuos_validos <- as.numeric(na.omit(residuos))
 if (length(residuos_validos) >= 3L && length(residuos_validos) <= 5000L) {
-  shapiro.test(residuos_validos)
+  shapiro_resultado <- shapiro.test(residuos_validos)
+  print(shapiro_resultado)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos SARIMA", shapiro_resultado)
 } else {
-  message("Teste de Shapiro-Wilk nao aplicado: requer entre 3 e 5000 residuos validos.")
+  motivo_shapiro <- "Nao aplicado: requer entre 3 e 5000 residuos validos."
+  message("Teste de Shapiro-Wilk ", motivo_shapiro)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos SARIMA", reason = motivo_shapiro)
 }
+save_stage_table(resultado_shapiro, 8, "teste_normalidade_residuos_sarima")
 
 cat("AIC do modelo selecionado:", AIC(melhor_modelo), "\n")
 cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")
 
 # Reajuste na serie completa e previsao para o futuro.
 modelo_final <- ajustar_sarima(ts_serie, melhor_especificacao)
+save_stage_text(capture.output(print(summary(modelo_final))), 8, "summary_sarima_ajustado_serie_completa")
 previsao_futura <- forecast(modelo_final, h = h_futuro)
 
 autoplot(previsao_futura) +
@@ -251,3 +271,4 @@ autoplot(previsao_futura) +
     fill = NULL
   ) +
   theme_minimal()
+save_last_series_plot("08_SARIMA_cross_validation_plot_03")

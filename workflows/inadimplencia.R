@@ -36,7 +36,7 @@ n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.1)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.07)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
 n_teste_candidatos <- n_teste_candidatos[
@@ -44,10 +44,12 @@ n_teste_candidatos <- n_teste_candidatos[
 ]
 h_cv <- n_teste
 initial <- min(max(2 * seasonal_frequency, floor(n_treino * 0.50)), n_treino - h_cv)
-n_cv_origins <- min(8, max(1, n_treino - initial - h_cv + 1))
+n_cv_origins <- min(12, max(1, n_treino - initial - h_cv + 1))
 h_futuro <- 2 * series_frequency
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
+source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
+source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
 scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
              "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
@@ -56,3 +58,5 @@ for (script in scripts) {
   message("Executando R/analysis/", script)
   source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)
 }
+source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
+generate_series_report(series_file_prefix, series_name)

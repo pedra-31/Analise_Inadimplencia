@@ -74,7 +74,11 @@ modelos <- lapply(especificacoes_ets, function(especificacao) {
 })
 previsoes <- lapply(modelos, forecast, h = n_teste)
 
-for (nome in names(modelos)) summary(modelos[[nome]])
+resumos_ets_candidatos <- unlist(lapply(names(modelos), function(nome) {
+  c(paste("Modelo:", nome), capture.output(summary(modelos[[nome]])), "")
+}), use.names = FALSE)
+cat(resumos_ets_candidatos, sep = "\n")
+save_stage_text(resumos_ets_candidatos, 3, "summary_modelos_ets")
 
 # Comparacao visual das previsoes
 
@@ -94,7 +98,7 @@ grafico <- grafico +
   scale_colour_discrete(limits = c("Treino", "Teste", names(previsoes))) +
   theme_minimal()
 grafico
-
+save_series_plot(grafico, "03_ETS_analysis_plot_00")
 # Metricas e tabela comparativa
 
 resultados <- data.frame()
@@ -110,6 +114,7 @@ for (nome in names(modelos)) {
 }
 resultados <- resultados %>% arrange(RMSE)
 resultados
+save_stage_table(resultados, 3, "avaliacao_teste_modelos_ets")
 # ============================================================
 # 3.10 DIAGNÓSTICO DO MELHOR MODELO
 # ============================================================
@@ -139,6 +144,7 @@ autoplot(residuos) +
     y = "Resíduo"
   ) +
   theme_minimal()
+save_last_series_plot("03_ETS_analysis_plot_01")
 
 
 # ------------------------------------------------------------
@@ -152,22 +158,33 @@ ggAcf(residuos) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("03_ETS_analysis_plot_02")
 
 
 # ------------------------------------------------------------
 # Diagnóstico completo
 # ------------------------------------------------------------
 
-checkresiduals(melhor_modelo)
+diagnostico_residuos <- capture.output(checkresiduals(melhor_modelo))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 3, "diagnostico_residuos_ets")
+save_last_base_plot("03_ETS_analysis_base_checkresiduals_01")
 
 
 # ------------------------------------------------------------
 # Teste de normalidade dos resíduos
 # ------------------------------------------------------------
 
-shapiro_resultado <- shapiro.test(residuos)
-
-shapiro_resultado
+if (length(residuos) >= 3L && length(residuos) <= 5000L) {
+  shapiro_resultado <- shapiro.test(residuos)
+  print(shapiro_resultado)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ETS", shapiro_resultado)
+} else {
+  motivo_shapiro <- "Nao aplicado: requer entre 3 e 5000 residuos validos."
+  message("Teste de Shapiro-Wilk ", motivo_shapiro)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ETS", reason = motivo_shapiro)
+}
+save_stage_table(resultado_shapiro, 3, "teste_normalidade_residuos_ets")
 
 
 # ============================================================
@@ -218,6 +235,7 @@ autoplot(previsao_futura) +
     fill = NULL
   ) +
   theme_minimal()
+save_last_series_plot("03_ETS_analysis_plot_03")
 
 
 # ------------------------------------------------------------

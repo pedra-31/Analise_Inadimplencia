@@ -121,6 +121,7 @@ resultados_aic <- resultados |>
   arrange(AIC)
 
 print(resultados_aic)
+save_stage_table(resultados_aic, 5, "comparacao_modelos_arima_aic")
 
 
 # Os melhores modelos da avaliacao inicial seguem para a validacao cruzada.
@@ -154,11 +155,15 @@ arima_shortlist <- arima_shortlist[order(arima_shortlist$RMSE), ]
 arima_shortlist <- head(arima_shortlist, n_modelos_cv)
 write.csv(arima_resultados_n, series_output_path("arima_analise_por_tamanho_teste.csv"), row.names = FALSE)
 write.csv(arima_shortlist, series_output_path("arima_shortlist.csv"), row.names = FALSE)
+save_stage_table(arima_shortlist, 5, "shortlist_arima")
 
 # Melhor modelo da lista refinada e sua previsao no teste final.
 melhor_modelo_nome <- arima_shortlist$modelo[1]
 melhor_modelo <- modelos[[melhor_modelo_nome]]
 previsao_teste <- forecast(melhor_modelo, h = n_teste)
+summary_melhor_modelo <- summary(melhor_modelo)
+print(summary_melhor_modelo)
+save_stage_text(capture.output(print(summary_melhor_modelo)), 5, "summary_melhor_arima_pre_cv")
 
 autoplot(serie_treino, series = "Treino") +
   autolayer(serie_teste, series = "Teste") +
@@ -171,4 +176,5 @@ autoplot(serie_treino, series = "Treino") +
     colour = NULL
   ) +
   theme_minimal()
+save_last_series_plot("05_ARIMA_analysis_plot_01")
 

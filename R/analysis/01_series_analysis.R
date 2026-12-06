@@ -26,6 +26,7 @@ autoplot(ts_serie) +
     y = series_value_label
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_01")
 
 # ------------------------------------------------------------
 # 1.4 Separação entre treino e teste final
@@ -70,13 +71,16 @@ autoplot(ts_serie, series = series_name) +
     colour = NULL
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_02")
 
 
 # ------------------------------------------------------------
 # 1.5 Estatísticas descritivas
 # ------------------------------------------------------------
 
-summary(ts_serie)
+resumo_serie <- summary(ts_serie)
+print(resumo_serie)
+save_stage_text(capture.output(print(resumo_serie)), 1, "summary_serie")
 
 estatisticas <- data.frame(
   Media = mean(ts_serie),
@@ -89,6 +93,21 @@ estatisticas <- data.frame(
 )
 
 estatisticas
+save_stage_table(estatisticas, 1, "estatisticas_descritivas")
+save_stage_table(data.frame(
+  serie = series_name,
+  observacoes = n_serie,
+  frequencia = frequency(ts_serie),
+  inicio = as.numeric(start(ts_serie)[1] + (start(ts_serie)[2] - 1) / frequency(ts_serie)),
+  fim = as.numeric(end(ts_serie)[1] + (end(ts_serie)[2] - 1) / frequency(ts_serie)),
+  observacoes_treino = n_treino,
+  observacoes_teste = n_teste,
+  ordem_d_configurada = nonseasonal_differencing,
+  ordem_d_selecionada = d_order,
+  diferenciacao_nao_sazonal_forcada = nonseasonal_differencing >= 0,
+  ordem_D_sazonal_selecionada = D_order,
+  diferenciacao_sazonal_forcada = FALSE
+), 1, "configuracao_serie")
 
 
 # ------------------------------------------------------------
@@ -106,6 +125,7 @@ ggplot(
     y = "Frequência"
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_03")
 
 
 # ------------------------------------------------------------
@@ -123,6 +143,7 @@ ggseasonplot(
     y = series_value_label
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_04")
 
 
 # ------------------------------------------------------------
@@ -139,6 +160,7 @@ autoplot(decomposicao) +
     title = paste("01 | Decomposição —", series_name)
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_05")
 
 
 # ------------------------------------------------------------
@@ -150,20 +172,24 @@ ggAcf(ts_serie) +
     title = paste("01 | ACF da série original —", series_name)
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_06")
 
 ggPacf(ts_serie) +
   labs(
     title = paste("01 | PACF da série original —", series_name)
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_07")
 
 
 # ------------------------------------------------------------
 # 1.10 Testes de estacionalidade
 # ------------------------------------------------------------
 
-adf.test(ts_serie)
-kpss.test(ts_serie)
+adf_original <- adf.test(ts_serie)
+kpss_original <- kpss.test(ts_serie)
+print(adf_original)
+print(kpss_original)
 
 # ------------------------------------------------------------
 # 1.11 Olhando a série diferenciada
@@ -178,6 +204,7 @@ autoplot(ts_diff1) +
     y = series_value_label
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_08")
 
 
 ggAcf(ts_diff1) +
@@ -187,6 +214,7 @@ ggAcf(ts_diff1) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_09")
 
 ggPacf(ts_diff1) +
   labs(
@@ -195,9 +223,12 @@ ggPacf(ts_diff1) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_10")
 
-adf.test(ts_diff1)
-kpss.test(ts_diff1)
+adf_diff1 <- adf.test(ts_diff1)
+kpss_diff1 <- kpss.test(ts_diff1)
+print(adf_diff1)
+print(kpss_diff1)
 
 ts_diff2 <- diff(ts_serie, differences = 2)
 
@@ -208,6 +239,7 @@ autoplot(ts_diff2) +
     y = series_value_label
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_11")
 
 ggAcf(ts_diff2) +
   labs(
@@ -216,6 +248,7 @@ ggAcf(ts_diff2) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_12")
 
 ggPacf(ts_diff2) +
   labs(
@@ -224,6 +257,18 @@ ggPacf(ts_diff2) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("01_series_analysis_plot_13")
 
-adf.test(ts_diff2)
-kpss.test(ts_diff2)
+adf_diff2 <- adf.test(ts_diff2)
+kpss_diff2 <- kpss.test(ts_diff2)
+print(adf_diff2)
+print(kpss_diff2)
+
+save_stage_table(do.call(rbind, list(
+  test_result_row("ADF - serie original", adf_original),
+  test_result_row("KPSS - serie original", kpss_original),
+  test_result_row("ADF - primeira diferenca", adf_diff1),
+  test_result_row("KPSS - primeira diferenca", kpss_diff1),
+  test_result_row("ADF - segunda diferenca", adf_diff2),
+  test_result_row("KPSS - segunda diferenca", kpss_diff2)
+)), 1, "testes_estacionariedade_diferenciacao")
