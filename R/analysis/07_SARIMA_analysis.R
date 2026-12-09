@@ -16,7 +16,7 @@
 # 7.2. SEPARAÇÃO ENTRE TREINO E TESTE
 # ============================================================
 
-# n_teste é calculado dinamicamente em main.R.
+# n_teste é calculado dinamicamente em workflow entry point.
 n_total <- length(ts_serie)
 n_treino <- n_total - n_teste
 
@@ -36,7 +36,7 @@ serie_teste <- window(
 
 # Modelo: SARIMA(p, d, q)(P, D, Q)[s]. d vem da configuracao do script de entrada;
 # s usa seasonal_frequency quando definido, ou a frequencia da serie como padrao.
-sarima_d <- nonseasonal_differencing
+sarima_d <- d_order
 sarima_periodo <- if (exists("seasonal_frequency", inherits = TRUE)) {
   seasonal_frequency
 } else {
@@ -46,7 +46,7 @@ ordens_sarima <- expand.grid(
   p = 0:2,
   q = 0:2,
   P = 0:1,
-  D = 0:1,
+  D = D_order,
   Q = 0:1,
   s = sarima_periodo
 )
@@ -112,6 +112,7 @@ resultados_rmse <- resultados |>
   arrange(RMSE)
 
 print(resultados_rmse)
+save_stage_table(resultados_rmse, 7, "comparacao_modelos_sarima")
 
 resultados_aic <- resultados |>
   arrange(AIC)
@@ -149,6 +150,7 @@ sarima_shortlist <- sarima_shortlist[order(sarima_shortlist$RMSE), ]
 sarima_shortlist <- head(sarima_shortlist, n_modelos_cv)
 write.csv(sarima_resultados_n, series_output_path("sarima_analise_por_tamanho_teste.csv"), row.names = FALSE)
 write.csv(sarima_shortlist, series_output_path("sarima_shortlist.csv"), row.names = FALSE)
+save_stage_table(sarima_shortlist, 7, "shortlist_sarima")
 
 # ============================================================
 # 7.5. SELEÇÃO E PREVISÃO DO MELHOR MODELO
@@ -165,7 +167,15 @@ RMSE_melhor_modelo = sqrt(mean(erro_melhor_modelo^2))
 cat("Modelo com menor RMSE no teste:", melhor_nome, "\n")
 cat("RMSE no teste:", RMSE_melhor_modelo, "\n")
 
-summary(melhor_modelo)
+summary_melhor_modelo <- summary(melhor_modelo)
+print(summary_melhor_modelo)
+save_stage_text(capture.output(print(summary_melhor_modelo)), 7, "summary_melhor_sarima_pre_cv")
+save_stage_table(data.frame(
+  modelo = melhor_nome,
+  RMSE_teste = RMSE_melhor_modelo,
+  AIC = AIC(melhor_modelo),
+  BIC = BIC(melhor_modelo)
+), 7, "metricas_melhor_sarima_pre_cv")
 
 autoplot(previsao_teste) +
   autolayer(serie_teste, series = "Valores observados") +
@@ -176,12 +186,18 @@ autoplot(previsao_teste) +
     y = series_value_label
   ) +
   theme_minimal()
+save_last_series_plot("07_SARIMA_analysis_plot_01")
 
 # ============================================================
 # 7.6. ANÁLISE DOS RESÍDUOS DO MELHOR MODELO
 # ============================================================
 
 residuos <- residuals(melhor_modelo)
+
+diagnostico_residuos <- capture.output(checkresiduals(melhor_modelo))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 7, "diagnostico_residuos_sarima_pre_cv")
+save_last_base_plot("07_SARIMA_analysis_base_checkresiduals_01")
 
 autoplot(residuos) +
   labs(
@@ -191,65 +207,39 @@ autoplot(residuos) +
     y = "Resíduo"
   ) +
   theme_minimal()
+save_last_series_plot("07_SARIMA_analysis_plot_02")
 
 acf(
   residuos,
   lag.max = 36,
   main = paste("07 | SARIMA — ACF dos resíduos:", melhor_nome)
 )
-
-# Diagnóstico gráfico e teste de Ljung-Box para autocorrelação residual.
-checkresiduals(melhor_modelo)
+save_last_base_plot("07_SARIMA_analysis_base_acf_01")
 
 # Avaliação da normalidade dos resíduos (Shapiro-Wilk aceita até 5.000 valores).
 residuos_validos <- as.numeric(na.omit(residuos))
+resultado_shapiro <- NULL
 if (length(residuos_validos) >= 3 && length(residuos_validos) <= 5000) {
-  print(shapiro.test(residuos_validos))
+  shapiro_resultado <- shapiro.test(residuos_validos)
+  print(shapiro_resultado)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos SARIMA", shapiro_resultado)
 } else {
   message("O teste de Shapiro-Wilk requer entre 3 e 5.000 resíduos válidos.")
 }
+if (is.null(resultado_shapiro)) {
+  resultado_shapiro <- test_result_row(
+    "Shapiro-Wilk - residuos SARIMA",
+    reason = "Nao aplicado: requer entre 3 e 5000 residuos validos."
+  )
+}
+save_stage_table(resultado_shapiro, 7, "teste_normalidade_residuos_sarima")
 
 qqnorm(residuos_validos, main = paste("07 | SARIMA — Q-Q dos resíduos:", melhor_nome))
 qqline(residuos_validos, col = "red")
+save_last_base_plot("07_SARIMA_analysis_base_qqline_02")
 
 # Critérios de informação do modelo selecionado.
 cat("AIC do melhor modelo:", AIC(melhor_modelo), "\n")
 cat("BIC do melhor modelo:", BIC(melhor_modelo), "\n")
 
 
-# ------------------------------------------------------------
-# 7.7 PREVISÃO FUTURA
-# ------------------------------------------------------------
-
-
-h_futuro <- 24
-
-previsao_futura <- forecast(
-  melhor_modelo,
-  h = h_futuro
-)
-
-
-# ------------------------------------------------------------
-# 7.8 Gráfico da previsão
-# ------------------------------------------------------------
-
-autoplot(
-  previsao_futura
-) +
-  autolayer(
-    ts_serie,
-    series = "Observado"
-  ) +
-  labs(
-    title = paste(
-      "07 | SARIMA — previsão futura após ajuste na série completa:",
-      melhor_nome
-    ),
-    subtitle = series_name,
-    x = "Tempo",
-    y = series_value_label,
-    colour = NULL,
-    fill = NULL
-  ) +
-  theme_minimal()

@@ -16,7 +16,7 @@
 # 5.2. SEPARAÇÃO ENTRE TREINO E TESTE
 # ============================================================
 
-# n_teste é calculado dinamicamente em main.R.
+# n_teste é calculado dinamicamente em workflow entry point.
 n_total <- length(ts_serie)
 n_treino <- n_total - n_teste
 
@@ -44,9 +44,9 @@ serie_teste <- window(
 # ------------------------------------------------------------
 
 
-# d vem da configuração no main.R, baseada nos testes de estacionariedade.
+# d vem da configuração no workflow entry point, baseada nos testes de estacionariedade.
 # p/q variam de 0 a 3.
-arima_d <- nonseasonal_differencing
+arima_d <- d_order
 ordens_arima <- expand.grid(p = 0:3, q = 0:3)
 ordens_arima$nome <- with(
   ordens_arima,
@@ -121,6 +121,7 @@ resultados_aic <- resultados |>
   arrange(AIC)
 
 print(resultados_aic)
+save_stage_table(resultados_aic, 5, "comparacao_modelos_arima_aic")
 
 
 # Os melhores modelos da avaliacao inicial seguem para a validacao cruzada.
@@ -154,4 +155,26 @@ arima_shortlist <- arima_shortlist[order(arima_shortlist$RMSE), ]
 arima_shortlist <- head(arima_shortlist, n_modelos_cv)
 write.csv(arima_resultados_n, series_output_path("arima_analise_por_tamanho_teste.csv"), row.names = FALSE)
 write.csv(arima_shortlist, series_output_path("arima_shortlist.csv"), row.names = FALSE)
+save_stage_table(arima_shortlist, 5, "shortlist_arima")
+
+# Melhor modelo da lista refinada e sua previsao no teste final.
+melhor_modelo_nome <- arima_shortlist$modelo[1]
+melhor_modelo <- modelos[[melhor_modelo_nome]]
+previsao_teste <- forecast(melhor_modelo, h = n_teste)
+summary_melhor_modelo <- summary(melhor_modelo)
+print(summary_melhor_modelo)
+save_stage_text(capture.output(print(summary_melhor_modelo)), 5, "summary_melhor_arima_pre_cv")
+
+autoplot(serie_treino, series = "Treino") +
+  autolayer(serie_teste, series = "Teste") +
+  autolayer(previsao_teste$mean, series = melhor_modelo_nome) +
+  labs(
+    title = paste("05 | ARIMA | Melhor modelo para o teste:", melhor_modelo_nome),
+    subtitle = paste("Teste final:", n_teste, "observacoes"),
+    x = "Tempo",
+    y = series_value_label,
+    colour = NULL
+  ) +
+  theme_minimal()
+save_last_series_plot("05_ARIMA_analysis_plot_01")
 

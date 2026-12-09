@@ -27,7 +27,9 @@ modelo <- lm(
   data = serie_inadp
 )
 
-summary(modelo)
+resumo_regressao <- summary(modelo)
+print(resumo_regressao)
+save_stage_text(capture.output(print(resumo_regressao)), 2, "summary_regressao")
 
 
 # ------------------------------------------------------------
@@ -58,6 +60,7 @@ ggplot(serie_inadp, aes(x = t, y = y)) +
   ) +
 
   theme_minimal()
+save_last_series_plot("02_regression_model_analysis_plot_01")
 
 
 # ============================================================
@@ -87,6 +90,7 @@ ggplot(
   ) +
 
   theme_minimal()
+save_last_series_plot("02_regression_model_analysis_plot_02")
 
 
 # ------------------------------------------------------------
@@ -139,6 +143,7 @@ acf(
   type = "covariance",
   main = paste("02 | Autocovariância dos resíduos —", series_name)
 )
+save_last_base_plot("02_regression_model_analysis_base_acf_01")
 
 
 # ------------------------------------------------------------
@@ -149,6 +154,7 @@ acf(
   residuos,
   main = paste("02 | ACF dos resíduos —", series_name)
 )
+save_last_base_plot("02_regression_model_analysis_base_acf_02")
 
 
 # ============================================================
@@ -159,11 +165,24 @@ acf(
 # 2.12 Teste de normalidade dos resíduos
 # ------------------------------------------------------------
 
-shapiro.test(residuos)
+if (length(residuos) >= 3L && length(residuos) <= 5000L) {
+  teste_normalidade <- shapiro.test(residuos)
+  print(teste_normalidade)
+  resultado_normalidade <- test_result_row("Shapiro-Wilk - residuos da regressao", teste_normalidade)
+} else {
+  motivo_normalidade <- "Nao aplicado: requer entre 3 e 5000 residuos validos."
+  message("Teste de Shapiro-Wilk ", motivo_normalidade)
+  resultado_normalidade <- test_result_row("Shapiro-Wilk - residuos da regressao",
+                                           reason = motivo_normalidade)
+}
+save_stage_table(resultado_normalidade, 2, "teste_normalidade_residuos")
 
 
 # ------------------------------------------------------------
 # 2.13 Diagnóstico completo dos resíduos
 # ------------------------------------------------------------
 
-checkresiduals(modelo)
+diagnostico_residuos <- capture.output(checkresiduals(modelo))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 2, "diagnostico_residuos")
+save_last_base_plot("02_regression_model_analysis_base_checkresiduals_01")

@@ -10,6 +10,8 @@
 # library(forecast)
 # library(ggplot2)
 
+source(file.path("R", "utils", "time_series_cv.R"), local = TRUE)
+
 
 # As últimas n_teste observações ficam completamente fora
 # da escolha do modelo.
@@ -33,14 +35,14 @@ serie_teste <- window(
 # 4.2. VALIDAÇÃO CRUZADA TEMPORAL
 # ============================================================
 
-# Horizonte de previsão definido dinamicamente em main.R.
+# Horizonte de previsão definido dinamicamente em workflow entry point.
 
-# h_cv é definido dinamicamente em main.R.
+# h_cv é definido dinamicamente em workflow entry point.
 
 # Quantidade mínima de observações antes da primeira
 # previsão da validação cruzada.
 
-# initial é definido dinamicamente em main.R.
+# initial é definido dinamicamente em workflow entry point.
 
 
 # ------------------------------------------------------------
@@ -100,30 +102,36 @@ funcoes_previsao <- lapply(
 # 4.5 Execução da validação cruzada
 # ------------------------------------------------------------
 
-origens_cv <- unique(round(seq(
-  initial,
-  length(serie_treino) - h_cv,
-  length.out = n_cv_origins
-)))
-
-# Avalia somente as origens configuradas em main.R/btc.R para limitar o custo.
-erros_cv <- lapply(funcoes_previsao, function(funcao) {
-  erros <- matrix(NA_real_, nrow = length(origens_cv), ncol = h_cv)
-  for (i in seq_along(origens_cv)) {
-    origem <- origens_cv[i]
-    # window() preserva a frequencia sazonal da serie; o operador [ perde
-    # esse atributo e faz o ETS interpretar a janela como nao sazonal.
-    treino_origem <- window(
-      serie_treino,
-      end = time(serie_treino)[origem]
-    )
-    previsao_origem <- funcao(treino_origem, h_cv)
-    observado <- serie_treino[origem + seq_len(h_cv)]
-    erros[i, ] <- as.numeric(observado) - as.numeric(previsao_origem$mean)
+# Avalia somente as origens configuradas no workflow para limitar o custo.
+modelos_cv <- data.frame(
+  nome = names(modelos),
+  stringsAsFactors = FALSE
+)
+cv_ets <- executar_cv_temporal(
+  serie_treino = serie_treino,
+  modelos = modelos_cv,
+  initial = initial,
+  h = h_cv,
+  n_origins = n_cv_origins,
+  preservar_ts = TRUE,
+  ajustar_prever = function(y, especificacao, h) {
+    funcao <- funcoes_previsao[[especificacao$nome]]
+    as.numeric(funcao(y, h)$mean)
   }
-  rownames(erros) <- paste0("origem_", origens_cv)
-  erros
-})
+)
+origens_cv <- cv_ets$origens
+erros_cv_array <- cv_ets$erros
+erros_cv <- setNames(
+  lapply(seq_along(modelos), function(i) {
+    matrix(
+      erros_cv_array[i, , ],
+      nrow = length(origens_cv),
+      ncol = h_cv,
+      dimnames = list(dimnames(erros_cv_array)$origem, NULL)
+    )
+  }),
+  names(modelos)
+)
 
 
 # ============================================================
@@ -330,6 +338,7 @@ ggplot(
     linetype = NULL
   ) +
   theme_minimal()
+save_last_series_plot("04_ETS_cross_validation_analysis_plot_01")
 
 
 # ------------------------------------------------------------
@@ -366,6 +375,9 @@ resultado_teste <- accuracy(
 )
 
 resultado_teste
+metricas_teste <- as.data.frame(resultado_teste["Test set", , drop = FALSE])
+metricas_teste$modelo <- melhor_modelo_nome
+save_stage_table(metricas_teste, 4, "metricas_teste_final_ets")
 
 
 # ------------------------------------------------------------
@@ -395,6 +407,7 @@ autoplot(
     colour = NULL
   ) +
   theme_minimal()
+save_last_series_plot("04_ETS_cross_validation_analysis_plot_02")
 
 
 # ============================================================
@@ -427,7 +440,9 @@ if (is.null(configuracao$model)) {
 }
 
 
-summary(modelo_final)
+summary_modelo_final <- summary(modelo_final)
+print(summary_modelo_final)
+save_stage_text(capture.output(print(summary_modelo_final)), 4, "summary_modelo_ets_final")
 
 
 # ============================================================
@@ -453,6 +468,7 @@ autoplot(residuos) +
     y = "Resíduo"
   ) +
   theme_minimal()
+save_last_series_plot("04_ETS_cross_validation_analysis_plot_03")
 
 
 # ------------------------------------------------------------
@@ -466,26 +482,34 @@ ggAcf(residuos) +
     y = "Autocorrelação"
   ) +
   theme_minimal()
+save_last_series_plot("04_ETS_cross_validation_analysis_plot_04")
 
 
 # ------------------------------------------------------------
 # 4.21 Diagnóstico completo
 # ------------------------------------------------------------
 
-checkresiduals(
-  modelo_final
-)
+diagnostico_residuos <- capture.output(checkresiduals(modelo_final))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 4, "diagnostico_residuos_ets")
+save_last_base_plot("04_ETS_cross_validation_analysis_base_checkresiduals_01")
 
 
 # ------------------------------------------------------------
 # 4.22 Teste de normalidade
 # ------------------------------------------------------------
 
-shapiro_resultado <- shapiro.test(
-  residuos
-)
-
-shapiro_resultado
+if (length(residuos) >= 3L && length(residuos) <= 5000L) {
+  shapiro_resultado <- shapiro.test(residuos)
+  print(shapiro_resultado)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ETS selecionado por CV", shapiro_resultado)
+} else {
+  motivo_shapiro <- "Nao aplicado: requer entre 3 e 5000 residuos validos."
+  message("Teste de Shapiro-Wilk ", motivo_shapiro)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ETS selecionado por CV",
+                                       reason = motivo_shapiro)
+}
+save_stage_table(resultado_shapiro, 4, "teste_normalidade_residuos_ets")
 
 
 # ------------------------------------------------------------
@@ -523,6 +547,7 @@ autoplot(
     fill = NULL
   ) +
   theme_minimal()
+save_last_series_plot("04_ETS_cross_validation_analysis_plot_05")
 
 
 # ------------------------------------------------------------

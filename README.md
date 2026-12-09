@@ -1,38 +1,30 @@
-# Análise genérica de séries temporais
+# Time Series Analysis: Default Risk
 
-## Fluxo
+## Project structure
 
-- `main.R` recebe uma série tratada, cria o objeto `ts` e calcula os tamanhos de treino, teste e validação cruzada a partir do comprimento disponível.
-- `R/01_series_analysis.R` faz a avaliação exploratória.
-- `R/02_regression_model_analysis.R` avalia uma tendência linear.
-- `R/03_ETS_analysis.R` e `R/04_ETS_cross_validation_analysis.R` avaliam ETS.
-- `R/05_ARIMA_analysis.R` e `R/07_SARIMA_analysis.R` comparam modelos em alguns tamanhos de teste; suas shortlists alimentam as validações `R/06_ARIMA_cross_validation.R` e `R/08_SARIMA_cross_validation.R`.
-- `scripts/prepare_series.R` prepara o CSV bruto deste projeto. A pasta `scripts/` é destinada a scripts de preparação, não às análises genéricas.
+- `workflows/`: entry points for BTC, default-risk, and website-visit analyses.
+- `R/analysis/`: numbered scripts sourced by each workflow.
+- `R/data/`, `R/visualization/`, and `R/utils/`: reserved for code dedicated to those responsibilities as the project grows.
+- `scripts/preparation/`: scripts that convert raw files into processed data.
+- `data/raw/` and `data/processed/`: source data and generated datasets/results.
 
-## Usar outra série tratada
+## Run a workflow
 
-Edite no início de `main.R`:
+Run commands from the repository root. Prepare the selected dataset first, when needed:
 
-```r
-input_file <- "data/processed/minha_serie.csv"
-value_column <- "y"
-series_start <- c(2011, 3)
-series_frequency <- 12
+```powershell
+Rscript scripts/preparation/prepare_btc.R
+Rscript workflows/btc.R
 ```
 
-O CSV precisa ter cabeçalho e uma coluna numérica com observações ordenadas no tempo. As datas devem estar igualmente espaçadas; a indexação do objeto `ts` vem de `series_start` e `series_frequency`.
+For the other datasets, use `prepare_inadimplencia.R` with `workflows/inadimplencia.R`, or `prepare_webvisits.R` with `workflows/webvisits.R`.
 
-Para reproduzir a preparação da série bruta fornecida, execute `Rscript scripts/prepare_series.R` na raiz. Em seguida execute `Rscript main.R`. Os resumos de busca e validação são gravados em `data/processed/`.
+Each workflow loads the shared analysis scripts in `R/analysis/` and writes generated results under `data/processed/`.
 
-## Dependências
+## Editing R files
 
-Pacotes R: `forecast`, `ggplot2` e `tseries`.
+Save every R source file as **UTF-8 without BOM**. R on this setup rejects UTF-8 files with a byte order mark before the first line. In PowerShell, use `[System.Text.UTF8Encoding]::new($false)` when writing files programmatically.
 
+## Dependencies
 
-https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/tsCV
-https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/nsdiffs
-https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/ndiffs
-+
-Função para CV
-+ 
-Relatório
+Install the R packages `forecast`, `ggplot2`, `dplyr`, and `tseries` before running the workflows.

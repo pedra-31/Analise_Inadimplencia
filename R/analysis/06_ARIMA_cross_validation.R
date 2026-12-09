@@ -1,5 +1,5 @@
 # ============================================================
-# VALIDACAO CRUZADA TEMPORAL DE MODELOS SARIMA
+# VALIDACAO CRUZADA TEMPORAL DE MODELOS ARIMA
 # ============================================================
 
 # library(forecast)
@@ -7,12 +7,14 @@
 # library(dplyr)
 # library(tseries)
 
+source(file.path("R", "utils", "time_series_cv.R"), local = TRUE)
+
 
 # ------------------------------------------------------------
-# 8.1. Separacao entre treino e teste final
+# 6.1. Separacao entre treino e teste final
 # ------------------------------------------------------------
 
-# n_teste, h_cv e initial são calculados dinamicamente em main.R.
+# n_teste, h_cv e initial sao calculados dinamicamente em workflow entry point.
 n <- length(ts_serie)
 
 if (n <= n_teste) {
@@ -23,7 +25,7 @@ serie_treino <- window(ts_serie, end = time(ts_serie)[n - n_teste])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n - n_teste + 1])
 
 # ------------------------------------------------------------
-# 8.2. Parametros da validacao cruzada
+# 6.2. Cross-validation settings
 # ------------------------------------------------------------
 
 # As metricas serao calculadas em cada passo de previsao, de 1 ate h_cv.
@@ -32,97 +34,46 @@ if (length(serie_treino) < initial + h_cv) {
 }
 
 # ------------------------------------------------------------
-# 8.3. Modelos SARIMA candidatos
+# 6.3. ARIMA candidate models
 # ------------------------------------------------------------
 
-# Usa somente os melhores modelos encontrados em R/07_SARIMA_analysis.R.
-if (!exists("sarima_shortlist") || !nrow(sarima_shortlist)) {
-  stop("Execute R/07_SARIMA_analysis.R antes da validacao cruzada.")
+# Usa somente os melhores modelos encontrados em R/05_ARIMA_analysis.R.
+if (!exists("arima_shortlist") || !nrow(arima_shortlist)) {
+  stop("Execute R/05_ARIMA_analysis.R antes da validacao cruzada.")
 }
-modelos <- sarima_shortlist[, c("modelo", "p", "d", "q", "P", "D", "Q", "periodo")]
+modelos <- arima_shortlist[, c("modelo", "p", "d", "q")]
 names(modelos)[names(modelos) == "modelo"] <- "nome"
 
-ajustar_sarima <- function(y, especificacao) {
+ajustar_arima <- function(y, especificacao) {
   forecast::Arima(
     y,
     order = c(especificacao$p, especificacao$d, especificacao$q),
-    seasonal = list(
-      order = c(especificacao$P, especificacao$D, especificacao$Q),
-      period = especificacao$periodo
-    ),
     include.drift = FALSE,
     method = "ML"
   )
 }
 
 # ------------------------------------------------------------
-# 8.4. Validacao cruzada de origem movel
+# 6.4. Rolling-origin cross-validation
 # ------------------------------------------------------------
 
 # Treino expansivo: em cada origem entram apenas dados anteriores.
-# Todas as origens possiveis sao avaliadas dentro da serie de treino.
-origens <- unique(round(seq(initial, length(serie_treino) - h_cv,
-                            length.out = n_cv_origins)))
-
-erros_cv <- array(
-  NA_real_,
-  dim = c(nrow(modelos), length(origens), h_cv),
-  dimnames = list(
-    modelo = modelos$nome,
-    origem = paste0("origem_", origens),
-    horizonte = paste0("h", seq_len(h_cv))
-  )
-)
-
-total_ajustes <- nrow(modelos) * length(origens)
-contador_ajustes <- 0L
-
-for (m in seq_len(nrow(modelos))) {
-  for (i in seq_along(origens)) {
-    fim_treino <- origens[i]
-    treino_origem <- serie_treino[seq_len(fim_treino)]
-    observado <- as.numeric(
-      serie_treino[(fim_treino + 1):(fim_treino + h_cv)]
-    )
-
-    ajuste <- tryCatch(
-      ajustar_sarima(treino_origem, modelos[m, ]),
-      error = function(e) {
-        message(
-          "Falha em ", modelos$nome[m], " na origem ", fim_treino,
-          ": ", conditionMessage(e)
-        )
-        NULL
-      }
-    )
-
-    if (!is.null(ajuste)) {
-      previsto <- tryCatch(
-        as.numeric(forecast(ajuste, h = h_cv)$mean),
-        error = function(e) {
-          message(
-            "Falha ao prever com ", modelos$nome[m], " na origem ",
-            fim_treino, ": ", conditionMessage(e)
-          )
-          NULL
-        }
-      )
-
-      if (!is.null(previsto) && length(previsto) == h_cv) {
-        erros_cv[m, i, ] <- observado - previsto
-      }
-    }
-
-    contador_ajustes <- contador_ajustes + 1L
-    message(
-      "Ajuste ", contador_ajustes, "/", total_ajustes,
-      " concluido: ", modelos$nome[m], ", origem ", fim_treino, "."
-    )
+cv_arima <- executar_cv_temporal(
+  serie_treino = serie_treino,
+  modelos = modelos,
+  initial = initial,
+  h = h_cv,
+  n_origins = n_cv_origins,
+  ajustar_prever = function(y, especificacao, h) {
+    ajuste <- ajustar_arima(y, especificacao)
+    as.numeric(forecast(ajuste, h = h)$mean)
   }
-}
+)
+origens <- cv_arima$origens
+erros_cv <- cv_arima$erros
 
 # ------------------------------------------------------------
-# 8.5. Metricas por modelo e horizonte
+# 6.5. Metricas por modelo e horizonte
 # ------------------------------------------------------------
 
 # RMSE/MAE agrupados entre origens; desvio padrao/variancia do erro
@@ -164,19 +115,20 @@ rownames(resumo_cv) <- NULL
 
 print(resultados_horizonte, row.names = FALSE)
 print(resumo_cv, row.names = FALSE)
+save_stage_table(resumo_cv, 6, "validacao_cruzada_arima")
 
 # ------------------------------------------------------------
-# 8.6. Salvamento dos resultados da validacao cruzada
+# 6.6. Salvamento dos resultados da validacao cruzada
 # ------------------------------------------------------------
 
 write.csv(
   resultados_horizonte,
-  series_output_path("sarima_cv_por_horizonte.csv"),
+  series_output_path("arima_cv_por_horizonte.csv"),
   row.names = FALSE
 )
 write.csv(
   resumo_cv,
-  series_output_path("sarima_cv_resumo.csv"),
+  series_output_path("arima_cv_resumo.csv"),
   row.names = FALSE
 )
 
@@ -188,7 +140,7 @@ grafico_cv <- ggplot(
   geom_point(size = 2) +
   scale_x_continuous(breaks = seq_len(h_cv)) +
   labs(
-    title = paste("08 | SARIMA — CV rolling-origin:", series_name),
+    title = paste("06 | ARIMA — CV rolling-origin:", series_name),
     subtitle = paste("Horizonte:", h_cv, "| Origens:", length(origens)),
     x = "Horizonte de previsão (passos)",
     y = "RMSE entre origens",
@@ -197,9 +149,10 @@ grafico_cv <- ggplot(
   theme_minimal()
 
 print(grafico_cv)
+save_series_plot(grafico_cv, "06_ARIMA_cross_validation_plot_00")
 
 # ------------------------------------------------------------
-# 8.7. Avaliacao unica no teste final
+# 6.7. Avaliacao unica no teste final
 # ------------------------------------------------------------
 
 if (all(!is.finite(resumo_cv$RMSE_CV))) {
@@ -211,7 +164,7 @@ melhor_indice <- match(melhor_modelo_nome, modelos$nome)
 melhor_especificacao <- modelos[melhor_indice, ]
 
 ajuste_teste <- tryCatch(
-  ajustar_sarima(serie_treino, melhor_especificacao),
+  ajustar_arima(serie_treino, melhor_especificacao),
   error = function(e) {
     stop("Falha ao ajustar o modelo selecionado para o teste: ",
          conditionMessage(e))
@@ -223,10 +176,16 @@ resultado_teste <- accuracy(previsao_teste, serie_teste)
 
 cat("Modelo selecionado pela validacao cruzada:", melhor_modelo_nome, "\n")
 melhor_modelo <- ajuste_teste
-summary(melhor_modelo)
+summary_melhor_modelo <- summary(melhor_modelo)
+print(summary_melhor_modelo)
+save_stage_text(capture.output(print(summary_melhor_modelo)), 6, "summary_arima_selecionado_cv")
 qqnorm(melhor_modelo$residuals,
-       main = paste("08 | SARIMA — resíduos:", melhor_modelo_nome))
+       main = paste("06 | ARIMA — resíduos:", melhor_modelo_nome))
+save_last_base_plot("06_ARIMA_cross_validation_base_qqnorm_01")
 print(resultado_teste)
+metricas_teste <- as.data.frame(resultado_teste["Test set", , drop = FALSE])
+metricas_teste$modelo <- melhor_modelo_nome
+save_stage_table(metricas_teste, 6, "metricas_teste_final_arima")
 
 write.csv(
   data.frame(
@@ -236,7 +195,7 @@ write.csv(
     previsto = as.numeric(previsao_teste$mean),
     erro = as.numeric(serie_teste) - as.numeric(previsao_teste$mean)
   ),
-  series_output_path("sarima_teste_final.csv"),
+  series_output_path("arima_teste_final.csv"),
   row.names = FALSE
 )
 
@@ -244,39 +203,68 @@ autoplot(serie_treino, series = "Treino") +
   autolayer(serie_teste, series = "Teste") +
   autolayer(previsao_teste$mean, series = melhor_modelo_nome) +
   labs(
-    title = paste("08 | SARIMA — modelo selecionado por CV:", melhor_modelo_nome),
+    title = paste("06 | ARIMA — modelo selecionado por CV:", melhor_modelo_nome),
     subtitle = paste("Teste final:", n_teste, "observações"),
     x = "Tempo",
     y = series_value_label,
     colour = NULL
   ) +
   theme_minimal()
+save_last_series_plot("06_ARIMA_cross_validation_plot_01")
 
 # Diagnosticos do modelo selecionado pela validacao cruzada.
 residuos <- residuals(melhor_modelo)
 
 autoplot(residuos) +
   labs(
-    title = paste("08 | SARIMA — resíduos do modelo selecionado por CV:", melhor_modelo_nome),
+    title = paste("06 | ARIMA — resíduos do modelo selecionado por CV:", melhor_modelo_nome),
     x = "Tempo",
     y = "Resíduo"
   ) +
   theme_minimal()
+save_last_series_plot("06_ARIMA_cross_validation_plot_02")
 
 acf(
   residuos,
   lag.max = min(36L, length(residuos) - 1L),
-  main = paste("08 | SARIMA — ACF dos resíduos:", melhor_modelo_nome)
+  main = paste("06 | ARIMA — ACF dos resíduos:", melhor_modelo_nome)
 )
+save_last_base_plot("06_ARIMA_cross_validation_base_acf_01")
 
-checkresiduals(melhor_modelo)
+diagnostico_residuos <- capture.output(checkresiduals(melhor_modelo))
+cat(diagnostico_residuos, sep = "\n")
+save_stage_text(diagnostico_residuos, 6, "diagnostico_residuos_arima")
+save_last_base_plot("06_ARIMA_cross_validation_base_checkresiduals_01")
 
 residuos_validos <- as.numeric(na.omit(residuos))
 if (length(residuos_validos) >= 3L && length(residuos_validos) <= 5000L) {
-  shapiro.test(residuos_validos)
+  shapiro_resultado <- shapiro.test(residuos_validos)
+  print(shapiro_resultado)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ARIMA", shapiro_resultado)
 } else {
-  message("Teste de Shapiro-Wilk nao aplicado: requer entre 3 e 5000 residuos validos.")
+  motivo_shapiro <- "Nao aplicado: o teste requer entre 3 e 5000 residuos validos."
+  message("Teste de Shapiro-Wilk ", motivo_shapiro)
+  resultado_shapiro <- test_result_row("Shapiro-Wilk - residuos ARIMA", reason = motivo_shapiro)
 }
+save_stage_table(resultado_shapiro, 6, "teste_normalidade_residuos_arima")
 
 cat("AIC do modelo selecionado:", AIC(melhor_modelo), "\n")
 cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")
+
+# Reajuste na serie completa e previsao para o futuro.
+modelo_final <- ajustar_arima(ts_serie, melhor_especificacao)
+save_stage_text(capture.output(print(summary(modelo_final))), 6, "summary_arima_ajustado_serie_completa")
+previsao_futura <- forecast(modelo_final, h = h_futuro)
+
+autoplot(previsao_futura) +
+  autolayer(ts_serie, series = "Observado") +
+  labs(
+    title = paste("06 | ARIMA | Previsao futura:", melhor_modelo_nome),
+    subtitle = series_name,
+    x = "Tempo",
+    y = series_value_label,
+    colour = NULL,
+    fill = NULL
+  ) +
+  theme_minimal()
+save_last_series_plot("06_ARIMA_cross_validation_plot_03")
