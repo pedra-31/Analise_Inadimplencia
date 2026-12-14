@@ -9,6 +9,7 @@ value_column <- "y"
 date_column <- "date"
 series_frequency <- 12
 seasonal_frequency <- 12
+seasonal_frequency_configured <- seasonal_frequency
 nonseasonal_differencing <- -1 # estima d automaticamente
 series_name <- "Visitas unicas mensais"
 series_value_label <- "Total de visitas unicas no mes"
@@ -46,24 +47,10 @@ ts_serie <- ts(valores_serie, start = series_start, frequency = series_frequency
 serie_inadp <- serie_dados # nome historico esperado pelo script de regressao
 serie_inadp$y <- valores_serie
 n_serie <- length(ts_serie)
-source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
-seasonal_frequency_configured <- seasonal_frequency
-seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
-if (n_serie < 2 * seasonal_frequency) {
-  stop("Sao necessarios ao menos dois ciclos anuais para a analise mensal sazonal.")
-}
-
 # Reserva cerca de 15% para teste, mantendo treino suficiente para sazonalidade anual.
-n_teste <- min(max(1, floor(n_serie * 0.15)), n_serie - 2 * seasonal_frequency)
+n_teste <- min(max(1, floor(n_serie * 0.15)), n_serie - 2)
 n_treino <- n_serie - n_teste
-n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
-n_teste_candidatos <- n_teste_candidatos[
-  n_treino - n_teste_candidatos >= 2 * seasonal_frequency
-]
-h_cv <- n_teste
-initial <- min(max(2 * seasonal_frequency, floor(n_treino * 0.50)), n_treino - h_cv)
-n_cv_origins <- min(8, max(1, n_treino - initial - h_cv + 1))
-h_futuro <- 2 * series_frequency
+n_cv_origins_max <- 8L
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
 source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)

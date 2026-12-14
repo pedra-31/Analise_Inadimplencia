@@ -36,6 +36,32 @@ n_treino <- n_serie - n_teste
 ts_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n_treino + 1L])
 
+# Resolve the configured/automatic seasonal period from training data only.
+source(file.path("R", "utils", "seasonal_frequency.R"), local = TRUE)
+if (!exists("seasonal_frequency_configured", inherits = TRUE)) {
+  seasonal_frequency_configured <- seasonal_frequency
+}
+seasonal_frequency <- resolve_seasonal_frequency(
+  ts_treino,
+  seasonal_frequency_configured
+)
+
+# Derive the shared temporal-CV parameters after the seasonal period is known.
+n_teste_candidatos <- sort(unique(pmax(1L, floor(n_treino * c(0.10, 0.20, 0.30)))))
+n_teste_candidatos <- n_teste_candidatos[
+  n_treino - n_teste_candidatos >= max(8L, 2L * seasonal_frequency)
+]
+h_cv <- n_teste
+initial <- min(max(2L * seasonal_frequency, floor(n_treino * 0.50)),
+               n_treino - h_cv)
+n_cv_origins_max <- if (exists("n_cv_origins_max", inherits = TRUE)) {
+  n_cv_origins_max
+} else {
+  8L
+}
+n_cv_origins <- min(n_cv_origins_max, max(1L, n_treino - initial - h_cv + 1L))
+h_futuro <- 2L * series_frequency
+
 # Estimate or override the nonseasonal differencing order from the workflow.
 if (!exists("nonseasonal_differencing", inherits = TRUE)) {
   nonseasonal_differencing <- -1L

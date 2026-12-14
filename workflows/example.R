@@ -17,7 +17,8 @@
 # date_column <- "date"                          # coluna de data, se houver
 # series_start <- c(2020, 1)                      # inicio: ano e periodo
 # series_frequency <- 12                          # observacoes por ano
-# seasonal_frequency <- 12                        # ciclo fixo; -1 estima com findfrequency()
+# seasonal_frequency <- 12                        # inteiro > 0 fixa; -1 estima no treino
+# seasonal_frequency_configured <- seasonal_frequency # preservar flag original para relatorio
 # series_name <- "Minha serie"                   # titulos dos graficos
 # series_value_label <- "Valor"                  # rotulo do eixo vertical
 #
@@ -45,18 +46,12 @@
 # ts_serie <- ts(serie_inadp$y, start = series_start,
 #                frequency = series_frequency)
 # n_serie <- length(ts_serie)
-# source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
-# seasonal_frequency_configured <- seasonal_frequency
-# seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
+# A etapa 01 cria ts_treino e resolve seasonal_frequency com essa serie.
 #
 # 5. Separa teste final e define a validacao temporal.
 # n_teste <- floor(n_serie * 0.15) # pontos finais reservados para avaliacao
 # n_treino <- n_serie - n_teste
-# h_cv <- n_teste                 # horizonte de cada previsao na CV
-# initial <- floor(n_treino * 0.50) # treino antes da primeira origem
-# n_cv_origins <- 8                # maximo de origens avaliadas
-# n_teste_candidatos <- floor(n_treino * c(0.10, 0.20, 0.30))
-# h_futuro <- 2 * seasonal_frequency # horizonte das previsoes futuras
+# n_cv_origins_max <- 8            # maximo de origens; demais parametros sao calculados na etapa 01
 #
 # 6. Executa os scripts na ordem: cada etapa usa objetos produzidos antes.
 # scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",

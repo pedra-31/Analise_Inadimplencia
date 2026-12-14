@@ -10,6 +10,7 @@ value_column <- "y"                             # valor modelado
 date_column <- "date"                           # data de cada observacao
 series_frequency <- 365                         # eixo temporal diario em anos
 seasonal_frequency <- -1                        # ciclo fixo; -1 estima com findfrequency()
+seasonal_frequency_configured <- seasonal_frequency
 nonseasonal_differencing <- -1                  # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "BTC"
 series_value_label <- "Valor"
@@ -41,22 +42,12 @@ ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
 serie_inadp <- serie_dados # nome esperado pelo script de regressao
 serie_inadp$y <- as.numeric(serie_dados[[value_column]])
 n_serie <- length(ts_serie)
-source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
-seasonal_frequency_configured <- seasonal_frequency
-seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
 n_teste <- min(max(1, floor(n_serie * 0.05)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
-n_teste_candidatos <- sort(unique(pmax(1, floor(n_treino * c(0.10, 0.20, 0.30)))))
-n_teste_candidatos <- n_teste_candidatos[
-  n_treino - n_teste_candidatos >= max(8, 2 * seasonal_frequency)
-]
-h_cv <- n_teste
-initial <- min(max(2 * seasonal_frequency, floor(n_treino * 0.50)), n_treino - h_cv)
-n_cv_origins <- min(8, max(1, n_treino - initial - h_cv + 1))
-h_futuro <- 2 * series_frequency
+n_cv_origins_max <- 8L
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
 source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
