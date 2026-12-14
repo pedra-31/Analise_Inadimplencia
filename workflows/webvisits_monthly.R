@@ -10,6 +10,7 @@ date_column <- "date"
 series_frequency <- 12
 seasonal_frequency <- 12
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- -1 # estima d automaticamente
 series_name <- "Visitas unicas mensais"
 series_value_label <- "Total de visitas unicas no mes"

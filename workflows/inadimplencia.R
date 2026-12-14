@@ -11,6 +11,7 @@ series_start <- c(2011, 3)            # ano e mes da primeira observacao
 series_frequency <- 12                # observacoes por ano
 seasonal_frequency <- 12              # ciclo anual mensal
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "Inadimplencia"
 series_value_label <- "Valor"

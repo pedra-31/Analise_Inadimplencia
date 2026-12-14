@@ -11,6 +11,7 @@ date_column <- "date"                           # data de cada observacao
 series_frequency <- 365                         # eixo temporal diario em anos
 seasonal_frequency <- -1                        # ciclo fixo; -1 estima com findfrequency()
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- -1                  # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "BTC"
 series_value_label <- "Valor"

@@ -71,15 +71,13 @@ criar_funcao_previsao <- function(modelo, damped) {
   function(y, h) {
 
     ajuste <- ets(
-      y,
+      boxcox_transform_series(y, boxcox_lambda),
       model = modelo,
       damped = damped
     )
 
-    forecast(
-      ajuste,
-      h = h
-    )
+    boxcox_inverse_forecast(forecast(ajuste, h = h), boxcox_lambda,
+                            original_series = y)
   }
 }
 
@@ -427,13 +425,13 @@ configuracao <- modelos[[melhor_modelo_nome]]
 if (is.null(configuracao$model)) {
 
   modelo_final <- ets(
-    ts_serie
+    ts_serie_model
   )
 
 } else {
 
   modelo_final <- ets(
-    ts_serie,
+    ts_serie_model,
     model = configuracao$model,
     damped = configuracao$damped
   )
@@ -518,9 +516,9 @@ save_stage_table(resultado_shapiro, 4, "teste_normalidade_residuos_ets")
 
 h_futuro <- 24
 
-previsao_futura <- forecast(
-  modelo_final,
-  h = h_futuro
+previsao_futura <- boxcox_inverse_forecast(
+  forecast(modelo_final, h = h_futuro), boxcox_lambda,
+  original_series = ts_serie
 )
 
 

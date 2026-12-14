@@ -19,6 +19,7 @@
 # series_frequency <- 12                          # observacoes por ano
 # seasonal_frequency <- 12                        # inteiro > 0 fixa; -1 estima no treino
 # seasonal_frequency_configured <- seasonal_frequency # preservar flag original para relatorio
+# boxcox_transformation <- "none" # "none", "auto" ou "log"
 # series_name <- "Minha serie"                   # titulos dos graficos
 # series_value_label <- "Valor"                  # rotulo do eixo vertical
 #
