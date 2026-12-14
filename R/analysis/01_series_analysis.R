@@ -53,12 +53,12 @@ d_order <- if (nonseasonal_differencing == -1) {
 } else {
   as.integer(nonseasonal_differencing)
 }
-D_order <- forecast::nsdiffs(ts_treino, max.D = 1)
 message(
   "Differencing orders: d = ", d_order,
   if (nonseasonal_differencing == -1) " (automatic)" else " (forced)",
   ", D = ", D_order
 )
+D_order <- forecast::nsdiffs(ts_treino, max.D = 1)
 
 autoplot(ts_serie, series = series_name) +
   autolayer(ts_treino, series = "Treino") +
@@ -105,6 +105,9 @@ save_stage_table(data.frame(
   ordem_d_configurada = nonseasonal_differencing,
   ordem_d_selecionada = d_order,
   diferenciacao_nao_sazonal_forcada = nonseasonal_differencing >= 0,
+  seasonal_frequency_configured = if (exists("seasonal_frequency_configured", inherits = TRUE)) seasonal_frequency_configured else NA_integer_,
+  seasonal_frequency_selected = seasonal_frequency,
+  seasonal_frequency_automatic = exists("seasonal_frequency_configured", inherits = TRUE) && seasonal_frequency_configured == -1,
   ordem_D_sazonal_selecionada = D_order,
   diferenciacao_sazonal_forcada = FALSE
 ), 1, "configuracao_serie")

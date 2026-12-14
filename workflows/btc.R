@@ -8,9 +8,9 @@ library(tseries)
 input_file <- "data/processed/btc_filtered.csv" # CSV preparado
 value_column <- "y"                             # valor modelado
 date_column <- "date"                           # data de cada observacao
-series_frequency <- 365                          # eixo temporal diario em anos
-seasonal_frequency <- 7                           # ciclo semanal para SARIMA
-nonseasonal_differencing <- -1                   # -1 estima d automaticamente; inteiro >= 0 força d
+series_frequency <- 365                         # eixo temporal diario em anos
+seasonal_frequency <- -1                        # ciclo fixo; -1 estima com findfrequency()
+nonseasonal_differencing <- -1                  # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "BTC"
 series_value_label <- "Valor"
 series_file_prefix <- "btc"
@@ -41,6 +41,9 @@ ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
 serie_inadp <- serie_dados # nome esperado pelo script de regressao
 serie_inadp$y <- as.numeric(serie_dados[[value_column]])
 n_serie <- length(ts_serie)
+source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
+seasonal_frequency_configured <- seasonal_frequency
+seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.

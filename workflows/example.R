@@ -17,7 +17,7 @@
 # date_column <- "date"                          # coluna de data, se houver
 # series_start <- c(2020, 1)                      # inicio: ano e periodo
 # series_frequency <- 12                          # observacoes por ano
-# seasonal_frequency <- 12                        # comprimento do ciclo sazonal
+# seasonal_frequency <- 12                        # ciclo fixo; -1 estima com findfrequency()
 # series_name <- "Minha serie"                   # titulos dos graficos
 # series_value_label <- "Valor"                  # rotulo do eixo vertical
 #
@@ -45,6 +45,9 @@
 # ts_serie <- ts(serie_inadp$y, start = series_start,
 #                frequency = series_frequency)
 # n_serie <- length(ts_serie)
+# source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
+# seasonal_frequency_configured <- seasonal_frequency
+# seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
 #
 # 5. Separa teste final e define a validacao temporal.
 # n_teste <- floor(n_serie * 0.15) # pontos finais reservados para avaliacao

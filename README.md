@@ -1,4 +1,4 @@
-# Time Series Analysis: Default Risk
+# Time Series Analysis
 
 ## Project structure
 

@@ -46,6 +46,9 @@ ts_serie <- ts(valores_serie, start = series_start, frequency = series_frequency
 serie_inadp <- serie_dados # nome historico esperado pelo script de regressao
 serie_inadp$y <- valores_serie
 n_serie <- length(ts_serie)
+source(file.path("R", "utils", "seasonal_frequency.R"), local = .GlobalEnv)
+seasonal_frequency_configured <- seasonal_frequency
+seasonal_frequency <- resolve_seasonal_frequency(ts_serie, seasonal_frequency)
 if (n_serie < 2 * seasonal_frequency) {
   stop("Sao necessarios ao menos dois ciclos anuais para a analise mensal sazonal.")
 }
