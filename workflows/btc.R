@@ -8,7 +8,7 @@ library(tseries)
 input_file <- "data/processed/btc_filtered.csv" # CSV preparado
 value_column <- "y"                             # valor modelado
 date_column <- "date"                           # data de cada observacao
-series_frequency <- 365                         # eixo temporal diario em anos
+series_frequency <- 30                         # eixo temporal diario em anos
 seasonal_frequency <- 7                        # ciclo fixo; -1 estima com findfrequency()
 seasonal_frequency_configured <- seasonal_frequency
 boxcox_transformation <- "none" # opcoes: none, auto, log
@@ -46,7 +46,7 @@ n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.05)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.1)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 n_cv_origins_max <- 8L
 
