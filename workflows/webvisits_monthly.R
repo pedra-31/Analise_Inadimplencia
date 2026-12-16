@@ -45,8 +45,8 @@ if (length(datas_serie) > 1 &&
 series_start <- c(as.integer(format(datas_serie[1], "%Y")),
                   as.integer(format(datas_serie[1], "%m")))
 ts_serie <- ts(valores_serie, start = series_start, frequency = series_frequency)
-serie_inadp <- serie_dados # nome historico esperado pelo script de regressao
-serie_inadp$y <- valores_serie
+series_data <- serie_dados # data frame used by the analysis scripts
+series_data$y <- valores_serie
 n_serie <- length(ts_serie)
 # Reserva cerca de 15% para teste, mantendo treino suficiente para sazonalidade anual.
 n_teste <- min(max(1, floor(n_serie * 0.15)), n_serie - 2)

@@ -9,6 +9,10 @@ dados <- data.frame(
 )
 
 dados <- dados[complete.cases(dados), ]
+
+# Mantém somente as n observações mais recentes da série.
+dados <- tail(dados, 240)
+
 dir.create(dirname(output_file), recursive = TRUE, showWarnings = FALSE)
 write.csv(dados, output_file, row.names = FALSE)
 message("Série tratada salva em ", output_file)

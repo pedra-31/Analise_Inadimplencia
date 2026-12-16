@@ -55,11 +55,19 @@ boxcox_inverse_forecast <- function(forecast_object, lambda, original_series = N
     restored
   }
 
-  forecast_object$mean <- inverse_component(
-    forecast_object$mean,
-    biasadj = TRUE,
-    fvar = forecast_object$se^2
-  )
+  forecast_se <- forecast_object$se
+  has_variance <- is.numeric(forecast_se) &&
+    length(forecast_se) == length(forecast_object$mean) &&
+    all(is.finite(forecast_se))
+  forecast_object$mean <- if (has_variance) {
+    inverse_component(
+      forecast_object$mean,
+      biasadj = TRUE,
+      fvar = forecast_se^2
+    )
+  } else {
+    inverse_component(forecast_object$mean)
+  }
   if (!is.null(forecast_object$lower)) {
     forecast_object$lower <- inverse_component(forecast_object$lower)
   }
