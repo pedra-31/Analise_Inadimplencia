@@ -11,6 +11,7 @@ series_start <- c(2011, 3)            # ano e mes da primeira observacao
 series_frequency <- 12                # observacoes por ano
 seasonal_frequency <- 12              # ciclo anual mensal
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "Inadimplencia"
 series_value_label <- "Valor"
@@ -31,8 +32,8 @@ if (!value_column %in% names(serie_dados)) stop("Coluna nao encontrada: ", value
 if (anyNA(serie_dados[[value_column]])) stop("A serie contem valores ausentes.")
 ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
                frequency = series_frequency)
-serie_inadp <- serie_dados # nome esperado pelo script de regressao
-serie_inadp$y <- as.numeric(serie_dados[[value_column]])
+series_data <- serie_dados # data frame used by the analysis scripts
+series_data$y <- as.numeric(serie_dados[[value_column]])
 n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 

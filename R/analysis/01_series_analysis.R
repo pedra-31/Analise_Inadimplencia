@@ -36,6 +36,17 @@ n_treino <- n_serie - n_teste
 ts_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n_treino + 1L])
 
+# Configure and apply Box-Cox using only the primary training series.
+if (!exists("boxcox_transformation", inherits = TRUE)) {
+  boxcox_transformation <- "none"
+}
+source(file.path("R", "utils", "boxcox_transform.R"), local = TRUE)
+boxcox_config <- configure_boxcox(ts_treino, boxcox_transformation)
+boxcox_mode_selected <- boxcox_config$mode
+boxcox_lambda <- boxcox_config$lambda
+ts_serie_model <- boxcox_transform_series(ts_serie, boxcox_lambda)
+ts_treino_model <- window(ts_serie_model, end = time(ts_serie_model)[n_treino])
+
 # Resolve the configured/automatic seasonal period from training data only.
 source(file.path("R", "utils", "seasonal_frequency.R"), local = TRUE)
 if (!exists("seasonal_frequency_configured", inherits = TRUE)) {
@@ -134,6 +145,9 @@ save_stage_table(data.frame(
   seasonal_frequency_configured = if (exists("seasonal_frequency_configured", inherits = TRUE)) seasonal_frequency_configured else NA_integer_,
   seasonal_frequency_selected = seasonal_frequency,
   seasonal_frequency_automatic = exists("seasonal_frequency_configured", inherits = TRUE) && seasonal_frequency_configured == -1,
+  boxcox_transformation_configured = boxcox_transformation,
+  boxcox_transformation_selected = boxcox_mode_selected,
+  boxcox_lambda = boxcox_lambda,
   ordem_D_sazonal_selecionada = D_order,
   diferenciacao_sazonal_forcada = FALSE
 ), 1, "configuracao_serie")

@@ -46,7 +46,7 @@ names(modelos)[names(modelos) == "modelo"] <- "nome"
 
 ajustar_sarima <- function(y, especificacao) {
   forecast::Arima(
-    y,
+    boxcox_transform_series(y, boxcox_lambda),
     order = c(especificacao$p, especificacao$d, especificacao$q),
     seasonal = list(
       order = c(especificacao$P, especificacao$D, especificacao$Q),
@@ -70,7 +70,10 @@ cv_sarima <- executar_cv_temporal(
   n_origins = n_cv_origins,
   ajustar_prever = function(y, especificacao, h) {
     ajuste <- ajustar_sarima(y, especificacao)
-    as.numeric(forecast(ajuste, h = h)$mean)
+    previsao <- boxcox_inverse_forecast(
+      forecast(ajuste, h = h), boxcox_lambda, original_series = y
+    )
+    as.numeric(previsao$mean)
   }
 )
 origens <- cv_sarima$origens
@@ -175,7 +178,10 @@ ajuste_teste <- tryCatch(
   }
 )
 
-previsao_teste <- forecast(ajuste_teste, h = n_teste)
+previsao_teste <- boxcox_inverse_forecast(
+  forecast(ajuste_teste, h = n_teste), boxcox_lambda,
+  original_series = serie_treino
+)
 resultado_teste <- accuracy(previsao_teste, serie_teste)
 
 cat("Modelo selecionado pela validacao cruzada:", melhor_modelo_nome, "\n")
@@ -258,7 +264,10 @@ cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")
 # Reajuste na serie completa e previsao para o futuro.
 modelo_final <- ajustar_sarima(ts_serie, melhor_especificacao)
 save_stage_text(capture.output(print(summary(modelo_final))), 8, "summary_sarima_ajustado_serie_completa")
-previsao_futura <- forecast(modelo_final, h = h_futuro)
+previsao_futura <- boxcox_inverse_forecast(
+  forecast(modelo_final, h = h_futuro), boxcox_lambda,
+  original_series = ts_serie
+)
 
 autoplot(previsao_futura) +
   autolayer(ts_serie, series = "Observado") +

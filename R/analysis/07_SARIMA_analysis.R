@@ -29,6 +29,7 @@ serie_teste <- window(
   ts_serie,
   start = time(ts_serie)[n_treino + 1]
 )
+serie_treino_model <- boxcox_transform_series(serie_treino, boxcox_lambda)
 
 # ============================================================
 # 7.3. BUSCA DE MODELOS SARIMA
@@ -59,7 +60,7 @@ ordens_sarima$nome <- with(
 ajustar_sarima <- function(p, q, P, D, Q, s) {
   tryCatch(
     forecast::Arima(
-      serie_treino,
+      serie_treino_model,
       order = c(p, sarima_d, q),
       seasonal = list(order = c(P, D, Q), period = s),
       include.drift = FALSE,
@@ -91,7 +92,10 @@ modelos <- modelos[!vapply(modelos, is.null, logical(1))]
 # ============================================================
 
 avaliar_modelo <- function(modelo, nome) {
-  previsao <- forecast(modelo, h = n_teste)
+  previsao <- boxcox_inverse_forecast(
+    forecast(modelo, h = n_teste), boxcox_lambda,
+    original_series = serie_treino
+  )
   valores_reais <- as.numeric(serie_teste)
   valores_previstos <- as.numeric(previsao$mean)
   erros <- valores_reais - valores_previstos
@@ -132,13 +136,17 @@ sarima_resultados_n <- do.call(rbind, lapply(seq_len(nrow(sarima_shortlist)), fu
     n_fit <- n_treino - n_holdout
     treino_n <- serie_treino[seq_len(n_fit)]
     teste_n <- serie_treino[(n_fit + 1L):n_treino]
+    treino_n_model <- boxcox_transform_series(treino_n, boxcox_lambda)
     ajuste_n <- tryCatch(forecast::Arima(
-      treino_n, order = c(sp$p, sp$d, sp$q),
+      treino_n_model, order = c(sp$p, sp$d, sp$q),
       seasonal = list(order = c(sp$P, sp$D, sp$Q), period = sp$periodo),
       include.drift = FALSE, method = "ML"
     ), error = function(e) NULL)
     if (is.null(ajuste_n)) return(NULL)
-    previsao_n <- forecast::forecast(ajuste_n, h = n_holdout)
+    previsao_n <- boxcox_inverse_forecast(
+      forecast::forecast(ajuste_n, h = n_holdout), boxcox_lambda,
+      original_series = treino_n
+    )
     data.frame(modelo = sp$modelo, n_teste = n_holdout,
                RMSE = sqrt(mean((as.numeric(teste_n) - as.numeric(previsao_n$mean))^2)))
   }))
@@ -159,7 +167,10 @@ save_stage_table(sarima_shortlist, 7, "shortlist_sarima")
 melhor_nome <- sarima_shortlist$modelo[1]
 melhor_modelo <- modelos[[melhor_nome]]
 
-previsao_teste <- forecast(melhor_modelo, h = n_teste)
+previsao_teste <- boxcox_inverse_forecast(
+  forecast(melhor_modelo, h = n_teste), boxcox_lambda,
+  original_series = serie_treino
+)
 
 erro_melhor_modelo <- as.numeric(serie_teste) - as.numeric(previsao_teste$mean)
 RMSE_melhor_modelo = sqrt(mean(erro_melhor_modelo^2))

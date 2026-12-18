@@ -32,6 +32,7 @@ serie_teste <- window(
   ts_serie,
   start = time(ts_serie)[n - n_teste + 1]
 )
+serie_treino_model <- boxcox_transform_series(serie_treino, boxcox_lambda)
 
 length(serie_treino)
 length(serie_teste)
@@ -66,13 +67,16 @@ if (ets_sazonal_disponivel) {
 
 modelos <- lapply(especificacoes_ets, function(especificacao) {
   if (is.null(especificacao$model)) {
-    ets(serie_treino)
+    ets(serie_treino_model)
   } else {
-    ets(serie_treino, model = especificacao$model,
+    ets(serie_treino_model, model = especificacao$model,
         damped = especificacao$damped)
   }
 })
-previsoes <- lapply(modelos, forecast, h = n_teste)
+previsoes <- lapply(modelos, function(modelo) {
+  boxcox_inverse_forecast(forecast(modelo, h = n_teste), boxcox_lambda,
+                          original_series = serie_treino)
+})
 
 resumos_ets_candidatos <- unlist(lapply(names(modelos), function(nome) {
   c(paste("Modelo:", nome), capture.output(summary(modelos[[nome]])), "")
@@ -197,10 +201,10 @@ save_stage_table(resultado_shapiro, 3, "teste_normalidade_residuos_ets")
 
 configuracao_final <- especificacoes_ets[[melhor_modelo_nome]]
 if (is.null(configuracao_final$model)) {
-  modelo_final <- ets(ts_serie)
+  modelo_final <- ets(ts_serie_model)
 } else {
   modelo_final <- ets(
-    ts_serie,
+    ts_serie_model,
     model = configuracao_final$model,
     damped = configuracao_final$damped
   )
@@ -211,9 +215,9 @@ if (is.null(configuracao_final$model)) {
 
 h_futuro <- 24
 
-previsao_futura <- forecast(
-  modelo_final,
-  h = h_futuro
+previsao_futura <- boxcox_inverse_forecast(
+  forecast(modelo_final, h = h_futuro), boxcox_lambda,
+  original_series = ts_serie
 )
 
 

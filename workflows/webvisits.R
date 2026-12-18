@@ -11,6 +11,7 @@ date_column <- "date"                                # data de cada observacao
 series_frequency <- 365                                # eixo temporal diario em anos
 seasonal_frequency <- 7                                 # ciclo semanal para SARIMA
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- 1                        # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "Visitas unicas"
 series_value_label <- "Visitas unicas"
@@ -39,8 +40,8 @@ series_start <- c(as.integer(format(datas_serie[1], "%Y")),
                   as.integer(format(datas_serie[1], "%j")))
 ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
                frequency = series_frequency)
-serie_inadp <- serie_dados # nome esperado pelo script de regressao
-serie_inadp$y <- as.numeric(serie_dados[[value_column]])
+series_data <- serie_dados # data frame used by the analysis scripts
+series_data$y <- as.numeric(serie_dados[[value_column]])
 n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
