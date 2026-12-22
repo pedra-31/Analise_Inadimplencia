@@ -36,7 +36,7 @@ n_treino <- n_serie - n_teste
 ts_treino <- window(ts_serie, end = time(ts_serie)[n_treino])
 serie_teste <- window(ts_serie, start = time(ts_serie)[n_treino + 1L])
 
-# Configure and apply Box-Cox using only the primary training series.
+# Configure Box-Cox from training data and transform the training series once.
 if (!exists("boxcox_transformation", inherits = TRUE)) {
   boxcox_transformation <- "none"
 }
@@ -44,8 +44,8 @@ source(file.path("R", "utils", "boxcox_transform.R"), local = TRUE)
 boxcox_config <- configure_boxcox(ts_treino, boxcox_transformation)
 boxcox_mode_selected <- boxcox_config$mode
 boxcox_lambda <- boxcox_config$lambda
-ts_serie_model <- boxcox_transform_series(ts_serie, boxcox_lambda)
-ts_treino_model <- window(ts_serie_model, end = time(ts_serie_model)[n_treino])
+ts_treino_original <- ts_treino
+ts_treino <- boxcox_transform_series(ts_treino_original, boxcox_lambda)
 
 # Resolve the configured/automatic seasonal period from training data only.
 source(file.path("R", "utils", "seasonal_frequency.R"), local = TRUE)
@@ -53,7 +53,7 @@ if (!exists("seasonal_frequency_configured", inherits = TRUE)) {
   seasonal_frequency_configured <- seasonal_frequency
 }
 seasonal_frequency <- resolve_seasonal_frequency(
-  ts_treino,
+  ts_treino_original,
   seasonal_frequency_configured
 )
 
@@ -90,11 +90,11 @@ d_order <- if (nonseasonal_differencing == -1) {
 } else {
   as.integer(nonseasonal_differencing)
 }
-D_order <- forecast::nsdiffs(ts_treino, max.D = 1)
+d_order_seasonal <- forecast::nsdiffs(ts_treino, max.D = 1)
 message(
   "Differencing orders: d = ", d_order,
   if (nonseasonal_differencing == -1) " (automatic)" else " (forced)",
-  ", D = ", D_order
+  ", D = ", d_order_seasonal
 )
 
 autoplot(ts_serie, series = series_name) +
@@ -115,18 +115,18 @@ save_last_series_plot("01_series_analysis_plot_02")
 # 1.5 Estatísticas descritivas
 # ------------------------------------------------------------
 
-resumo_serie <- summary(ts_serie)
+resumo_serie <- summary(ts_treino_original)
 print(resumo_serie)
 save_stage_text(capture.output(print(resumo_serie)), 1, "summary_serie")
 
 estatisticas <- data.frame(
-  Media = mean(ts_serie),
-  Mediana = median(ts_serie),
-  Desvio_Padrao = sd(ts_serie),
-  Minimo = min(ts_serie),
-  Maximo = max(ts_serie),
-  Q1 = quantile(ts_serie, 0.25),
-  Q3 = quantile(ts_serie, 0.75)
+  Media = mean(ts_treino_original),
+  Mediana = median(ts_treino_original),
+  Desvio_Padrao = sd(ts_treino_original),
+  Minimo = min(ts_treino_original),
+  Maximo = max(ts_treino_original),
+  Q1 = quantile(ts_treino_original, 0.25),
+  Q3 = quantile(ts_treino_original, 0.75)
 )
 
 estatisticas
@@ -148,7 +148,7 @@ save_stage_table(data.frame(
   boxcox_transformation_configured = boxcox_transformation,
   boxcox_transformation_selected = boxcox_mode_selected,
   boxcox_lambda = boxcox_lambda,
-  ordem_D_sazonal_selecionada = D_order,
+  ordem_D_sazonal_selecionada = d_order_seasonal,
   diferenciacao_sazonal_forcada = FALSE
 ), 1, "configuracao_serie")
 
@@ -229,8 +229,8 @@ save_last_series_plot("01_series_analysis_plot_07")
 # 1.10 Testes de estacionalidade
 # ------------------------------------------------------------
 
-adf_original <- adf.test(ts_serie)
-kpss_original <- kpss.test(ts_serie)
+adf_original <- adf.test(ts_treino_original)
+kpss_original <- kpss.test(ts_treino_original)
 print(adf_original)
 print(kpss_original)
 
@@ -238,7 +238,7 @@ print(kpss_original)
 # 1.11 Olhando a série diferenciada
 # ------------------------------------------------------------
 
-ts_diff1 <- diff(ts_serie, differences = 1)
+ts_diff1 <- diff(ts_treino_original, differences = 1)
 
 autoplot(ts_diff1) +
   labs(
@@ -273,7 +273,7 @@ kpss_diff1 <- kpss.test(ts_diff1)
 print(adf_diff1)
 print(kpss_diff1)
 
-ts_diff2 <- diff(ts_serie, differences = 2)
+ts_diff2 <- diff(ts_treino_original, differences = 2)
 
 autoplot(ts_diff2) +
   labs(

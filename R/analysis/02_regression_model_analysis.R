@@ -12,7 +12,10 @@
 # library(forecast)
 
 # Criando variável de tempo
-series_data$t <- 1:nrow(series_data)
+regression_data <- data.frame(
+  y = as.numeric(ts_treino),
+  t = seq_along(ts_treino)
+)
 
 # ============================================================
 # 2.2. MODELAGEM: REGRESSÃO LINEAR
@@ -24,7 +27,7 @@ series_data$t <- 1:nrow(series_data)
 
 modelo <- lm(
   y ~ t,
-  data = series_data
+  data = regression_data
 )
 
 resumo_regressao <- summary(modelo)
@@ -44,7 +47,7 @@ residuos <- residuals(modelo)
 # 2.5 Gráfico da série e reta ajustada
 # ------------------------------------------------------------
 
-ggplot(series_data, aes(x = t, y = y)) +
+ggplot(regression_data, aes(x = t, y = y)) +
 
   geom_line() +
 
@@ -72,7 +75,7 @@ save_last_series_plot("02_regression_model_analysis_plot_01")
 # ------------------------------------------------------------
 
 ggplot(
-  series_data,
+  regression_data,
   aes(x = t, y = residuos)
 ) +
 

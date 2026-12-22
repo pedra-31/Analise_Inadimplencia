@@ -25,16 +25,12 @@ if (n_treino <= 0) {
 }
 
 # Mantendo a estrutura de série temporal
-serie_treino <- window(
-  ts_serie,
-  end = time(ts_serie)[n_treino]
-)
+serie_treino <- ts_treino
 
 serie_teste <- window(
   ts_serie,
   start = time(ts_serie)[n_treino + 1]
 )
-serie_treino_model <- boxcox_transform_series(serie_treino, boxcox_lambda)
 
 # ============================================================
 # 5.3. MODELAGEM ARIMA
@@ -57,7 +53,7 @@ ordens_arima$nome <- with(
 ajustar_arima <- function(p, q) {
   tryCatch(
     forecast::Arima(
-      serie_treino_model,
+      serie_treino,
       order = c(p, arima_d, q),
       include.drift = FALSE,
       method = "ML"
@@ -140,15 +136,12 @@ arima_resultados_n <- do.call(rbind, lapply(seq_len(nrow(arima_shortlist)), func
     n_fit <- n_treino - n_holdout
     treino_n <- serie_treino[seq_len(n_fit)]
     teste_n <- serie_treino[(n_fit + 1L):n_treino]
-    treino_n_model <- boxcox_transform_series(treino_n, boxcox_lambda)
+    treino_n_model <- treino_n
     ajuste_n <- tryCatch(forecast::Arima(treino_n_model, order = c(sp$p, sp$d, sp$q),
                                          include.drift = FALSE, method = "ML"),
                          error = function(e) NULL)
     if (is.null(ajuste_n)) return(NULL)
-    previsao_n <- boxcox_inverse_forecast(
-      forecast::forecast(ajuste_n, h = n_holdout), boxcox_lambda,
-      original_series = treino_n
-    )
+    previsao_n <- forecast::forecast(ajuste_n, h = n_holdout)
     data.frame(modelo = sp$modelo, n_teste = n_holdout,
                RMSE = sqrt(mean((as.numeric(teste_n) - as.numeric(previsao_n$mean))^2)))
   }))
@@ -165,22 +158,20 @@ save_stage_table(arima_shortlist, 5, "shortlist_arima")
 # Melhor modelo da lista refinada e sua previsao no teste final.
 melhor_modelo_nome <- arima_shortlist$modelo[1]
 melhor_modelo <- modelos[[melhor_modelo_nome]]
-previsao_teste <- boxcox_inverse_forecast(
-  forecast(melhor_modelo, h = n_teste), boxcox_lambda,
-  original_series = serie_treino
-)
+previsao_teste <- forecast(melhor_modelo, h = n_teste)
+serie_teste_model <- boxcox_transform_series(serie_teste, boxcox_lambda)
 summary_melhor_modelo <- summary(melhor_modelo)
 print(summary_melhor_modelo)
 save_stage_text(capture.output(print(summary_melhor_modelo)), 5, "summary_melhor_arima_pre_cv")
 
 autoplot(serie_treino, series = "Treino") +
-  autolayer(serie_teste, series = "Teste") +
+  autolayer(serie_teste_model, series = "Teste (Box-Cox scale)") +
   autolayer(previsao_teste$mean, series = melhor_modelo_nome) +
   labs(
     title = paste("05 | ARIMA | Melhor modelo para o teste:", melhor_modelo_nome),
     subtitle = paste("Teste final:", n_teste, "observacoes"),
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL
   ) +
   theme_minimal()

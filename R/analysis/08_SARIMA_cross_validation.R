@@ -21,7 +21,7 @@ if (n <= n_teste) {
   stop("A serie precisa ter mais observacoes do que o tamanho do teste final.")
 }
 
-serie_treino <- window(ts_serie, end = time(ts_serie)[n - n_teste])
+serie_treino <- ts_treino
 serie_teste <- window(ts_serie, start = time(ts_serie)[n - n_teste + 1])
 
 # ------------------------------------------------------------
@@ -46,7 +46,7 @@ names(modelos)[names(modelos) == "modelo"] <- "nome"
 
 ajustar_sarima <- function(y, especificacao) {
   forecast::Arima(
-    boxcox_transform_series(y, boxcox_lambda),
+    y,
     order = c(especificacao$p, especificacao$d, especificacao$q),
     seasonal = list(
       order = c(especificacao$P, especificacao$D, especificacao$Q),
@@ -70,9 +70,7 @@ cv_sarima <- executar_cv_temporal(
   n_origins = n_cv_origins,
   ajustar_prever = function(y, especificacao, h) {
     ajuste <- ajustar_sarima(y, especificacao)
-    previsao <- boxcox_inverse_forecast(
-      forecast(ajuste, h = h), boxcox_lambda, original_series = y
-    )
+    previsao <- forecast(ajuste, h = h)
     as.numeric(previsao$mean)
   }
 )
@@ -178,11 +176,9 @@ ajuste_teste <- tryCatch(
   }
 )
 
-previsao_teste <- boxcox_inverse_forecast(
-  forecast(ajuste_teste, h = n_teste), boxcox_lambda,
-  original_series = serie_treino
-)
-resultado_teste <- accuracy(previsao_teste, serie_teste)
+previsao_teste <- forecast(ajuste_teste, h = n_teste)
+serie_teste_model <- boxcox_transform_series(serie_teste, boxcox_lambda)
+resultado_teste <- accuracy(previsao_teste, serie_teste_model)
 
 cat("Modelo selecionado pela validacao cruzada:", melhor_modelo_nome, "\n")
 melhor_modelo <- ajuste_teste
@@ -201,22 +197,22 @@ write.csv(
   data.frame(
     modelo = melhor_modelo_nome,
     horizonte = seq_len(n_teste),
-    observado = as.numeric(serie_teste),
+    observado = as.numeric(serie_teste_model),
     previsto = as.numeric(previsao_teste$mean),
-    erro = as.numeric(serie_teste) - as.numeric(previsao_teste$mean)
+    erro = as.numeric(serie_teste_model) - as.numeric(previsao_teste$mean)
   ),
   series_output_path("sarima_teste_final.csv"),
   row.names = FALSE
 )
 
 autoplot(serie_treino, series = "Treino") +
-  autolayer(serie_teste, series = "Teste") +
+  autolayer(serie_teste_model, series = "Teste (Box-Cox scale)") +
   autolayer(previsao_teste$mean, series = melhor_modelo_nome) +
   labs(
     title = paste("08 | SARIMA — modelo selecionado por CV:", melhor_modelo_nome),
     subtitle = paste("Teste final:", n_teste, "observações"),
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL
   ) +
   theme_minimal()
@@ -262,20 +258,16 @@ cat("AIC do modelo selecionado:", AIC(melhor_modelo), "\n")
 cat("BIC do modelo selecionado:", BIC(melhor_modelo), "\n")
 
 # Reajuste na serie completa e previsao para o futuro.
-modelo_final <- ajustar_sarima(ts_serie, melhor_especificacao)
+modelo_final <- ajustar_sarima(ts_treino, melhor_especificacao)
 save_stage_text(capture.output(print(summary(modelo_final))), 8, "summary_sarima_ajustado_serie_completa")
-previsao_futura <- boxcox_inverse_forecast(
-  forecast(modelo_final, h = h_futuro), boxcox_lambda,
-  original_series = ts_serie
-)
+previsao_futura <- forecast(modelo_final, h = h_futuro)
 
 autoplot(previsao_futura) +
-  autolayer(ts_serie, series = "Observado") +
   labs(
     title = paste("08 | SARIMA | Previsao futura:", melhor_modelo_nome),
     subtitle = series_name,
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL,
     fill = NULL
   ) +

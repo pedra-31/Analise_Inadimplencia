@@ -18,10 +18,7 @@ source(file.path("R", "utils", "time_series_cv.R"), local = TRUE)
 
 n <- length(ts_serie)
 
-serie_treino <- window(
-  ts_serie,
-  end = time(ts_serie)[n - n_teste]
-)
+serie_treino <- ts_treino
 
 serie_teste <- window(
   ts_serie,
@@ -71,13 +68,12 @@ criar_funcao_previsao <- function(modelo, damped) {
   function(y, h) {
 
     ajuste <- ets(
-      boxcox_transform_series(y, boxcox_lambda),
+      y,
       model = modelo,
       damped = damped
     )
 
-    boxcox_inverse_forecast(forecast(ajuste, h = h), boxcox_lambda,
-                            original_series = y)
+    forecast(ajuste, h = h)
   }
 }
 
@@ -367,9 +363,10 @@ previsao_teste <- melhor_funcao(
 # 4.13 Métricas no teste final
 # ------------------------------------------------------------
 
+serie_teste_model <- boxcox_transform_series(serie_teste, boxcox_lambda)
 resultado_teste <- accuracy(
   previsao_teste,
-  serie_teste
+  serie_teste_model
 )
 
 resultado_teste
@@ -387,7 +384,7 @@ autoplot(
   series = "Treino"
 ) +
   autolayer(
-    serie_teste,
+    serie_teste_model,
     series = "Teste"
   ) +
   autolayer(
@@ -401,7 +398,7 @@ autoplot(
     ),
     subtitle = paste("Teste final:", n_teste, "observações"),
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL
   ) +
   theme_minimal()
@@ -425,13 +422,13 @@ configuracao <- modelos[[melhor_modelo_nome]]
 if (is.null(configuracao$model)) {
 
   modelo_final <- ets(
-    ts_serie_model
+    ts_treino
   )
 
 } else {
 
   modelo_final <- ets(
-    ts_serie_model,
+    ts_treino,
     model = configuracao$model,
     damped = configuracao$damped
   )
@@ -516,23 +513,14 @@ save_stage_table(resultado_shapiro, 4, "teste_normalidade_residuos_ets")
 
 h_futuro <- 24
 
-previsao_futura <- boxcox_inverse_forecast(
-  forecast(modelo_final, h = h_futuro), boxcox_lambda,
-  original_series = ts_serie
-)
+previsao_futura <- forecast(modelo_final, h = h_futuro)
 
 
 # ------------------------------------------------------------
 # 4.24 Gráfico da previsão
 # ------------------------------------------------------------
 
-autoplot(
-  previsao_futura
-) +
-  autolayer(
-    ts_serie,
-    series = "Observado"
-  ) +
+autoplot(previsao_futura) +
   labs(
     title = paste(
       "04 | ETS — previsão futura após ajuste na série completa:",
@@ -540,7 +528,7 @@ autoplot(
     ),
     subtitle = series_name,
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL,
     fill = NULL
   ) +
