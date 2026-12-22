@@ -19,6 +19,7 @@
 # series_frequency <- 12                          # observacoes por ano
 # seasonal_frequency <- 12                        # inteiro > 0 fixa; -1 estima no treino
 # seasonal_frequency_configured <- seasonal_frequency # preservar flag original para relatorio
+# boxcox_transformation <- "none" # "none", "auto" ou "log"
 # series_name <- "Minha serie"                   # titulos dos graficos
 # series_value_label <- "Valor"                  # rotulo do eixo vertical
 #
@@ -41,9 +42,9 @@
 # 4. Le, valida as datas diarias consecutivas e monta a serie temporal.
 # serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
 # stopifnot(value_column %in% names(serie_dados))
-# serie_inadp <- serie_dados # nome historico esperado pelo script de regressao
-# serie_inadp$y <- as.numeric(serie_dados[[value_column]])
-# ts_serie <- ts(serie_inadp$y, start = series_start,
+# series_data <- serie_dados # data frame used by the analysis scripts
+# series_data$y <- as.numeric(serie_dados[[value_column]])
+# ts_serie <- ts(series_data$y, start = series_start,
 #                frequency = series_frequency)
 # n_serie <- length(ts_serie)
 # A etapa 01 cria ts_treino e resolve seasonal_frequency com essa serie.

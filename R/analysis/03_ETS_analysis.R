@@ -23,15 +23,13 @@
 
 n <- length(ts_serie)
 
-serie_treino <- window(
-  ts_serie,
-  end = time(ts_serie)[n - n_teste]
-)
+serie_treino <- ts_treino
 
 serie_teste <- window(
   ts_serie,
   start = time(ts_serie)[n - n_teste + 1]
 )
+
 
 length(serie_treino)
 length(serie_teste)
@@ -72,7 +70,9 @@ modelos <- lapply(especificacoes_ets, function(especificacao) {
         damped = especificacao$damped)
   }
 })
-previsoes <- lapply(modelos, forecast, h = n_teste)
+previsoes <- lapply(modelos, function(modelo) {
+  forecast(modelo, h = n_teste)
+})
 
 resumos_ets_candidatos <- unlist(lapply(names(modelos), function(nome) {
   c(paste("Modelo:", nome), capture.output(summary(modelos[[nome]])), "")
@@ -84,9 +84,6 @@ save_stage_text(resumos_ets_candidatos, 3, "summary_modelos_ets")
 
 grafico <- autoplot(serie_treino, series = "Treino") +
   autolayer(serie_teste, series = "Teste")
-for (nome in names(previsoes)) {
-  grafico <- grafico + autolayer(previsoes[[nome]]$mean, series = nome)
-}
 grafico <- grafico +
   labs(
     title = paste("03 | ETS — comparacao no teste final:", series_name),
@@ -103,23 +100,19 @@ save_series_plot(grafico, "03_ETS_analysis_plot_00")
 
 resultados <- data.frame()
 for (nome in names(modelos)) {
-  acc <- accuracy(previsoes[[nome]], serie_teste)
   resultados <- rbind(resultados, data.frame(
     Modelo = nome,
-    RMSE = acc["Test set", "RMSE"],
-    MAE = acc["Test set", "MAE"],
-    MAPE = acc["Test set", "MAPE"],
     AICc = modelos[[nome]]$aicc
   ))
 }
-resultados <- resultados %>% arrange(RMSE)
+resultados <- resultados %>% arrange(AICc)
 resultados
 save_stage_table(resultados, 3, "avaliacao_teste_modelos_ets")
 # ============================================================
 # 3.10 DIAGNÓSTICO DO MELHOR MODELO
 # ============================================================
 
-# Selecionando o modelo com menor RMSE
+# Select the candidate using training-only AICc.
 melhor_modelo_nome <- resultados$Modelo[1]
 
 melhor_modelo_nome
@@ -127,6 +120,13 @@ melhor_modelo_nome
 
 # Recuperando o modelo correspondente
 melhor_modelo <- modelos[[melhor_modelo_nome]]
+serie_teste_model <- boxcox_transform_series(serie_teste, boxcox_lambda)
+resultado_teste_ets <- accuracy(previsoes[[melhor_modelo_nome]], serie_teste_model)
+save_stage_table(
+  as.data.frame(resultado_teste_ets["Test set", , drop = FALSE]),
+  3,
+  "avaliacao_teste_modelo_ets"
+)
 
 # ------------------------------------------------------------
 # Resíduos
@@ -197,10 +197,10 @@ save_stage_table(resultado_shapiro, 3, "teste_normalidade_residuos_ets")
 
 configuracao_final <- especificacoes_ets[[melhor_modelo_nome]]
 if (is.null(configuracao_final$model)) {
-  modelo_final <- ets(ts_serie)
+  modelo_final <- ets(ts_treino)
 } else {
   modelo_final <- ets(
-    ts_serie,
+    ts_treino,
     model = configuracao_final$model,
     damped = configuracao_final$damped
   )
@@ -211,10 +211,7 @@ if (is.null(configuracao_final$model)) {
 
 h_futuro <- 24
 
-previsao_futura <- forecast(
-  modelo_final,
-  h = h_futuro
-)
+previsao_futura <- forecast(modelo_final, h = h_futuro)
 
 
 # ------------------------------------------------------------
@@ -222,15 +219,11 @@ previsao_futura <- forecast(
 # ------------------------------------------------------------
 
 autoplot(previsao_futura) +
-  autolayer(
-    ts_serie,
-    series = "Observado"
-  ) +
   labs(
     title = paste("03 | ETS — previsão futura com a série completa:", melhor_modelo_nome),
     subtitle = series_name,
     x = "Tempo",
-    y = series_value_label,
+    y = paste(series_value_label, "(Box-Cox scale)"),
     colour = NULL,
     fill = NULL
   ) +

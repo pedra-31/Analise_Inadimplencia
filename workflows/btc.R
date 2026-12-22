@@ -8,9 +8,10 @@ library(tseries)
 input_file <- "data/processed/btc_filtered.csv" # CSV preparado
 value_column <- "y"                             # valor modelado
 date_column <- "date"                           # data de cada observacao
-series_frequency <- 365                         # eixo temporal diario em anos
-seasonal_frequency <- -1                        # ciclo fixo; -1 estima com findfrequency()
+series_frequency <- 30                         # eixo temporal diario em anos
+seasonal_frequency <- 7                        # ciclo fixo; -1 estima com findfrequency()
 seasonal_frequency_configured <- seasonal_frequency
+boxcox_transformation <- "none" # opcoes: none, auto, log
 nonseasonal_differencing <- -1                  # -1 estima d automaticamente; inteiro >= 0 força d
 series_name <- "BTC"
 series_value_label <- "Valor"
@@ -39,13 +40,13 @@ series_start <- c(as.integer(format(datas_serie[1], "%Y")),
                   as.integer(format(datas_serie[1], "%j")))
 ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
                frequency = series_frequency)
-serie_inadp <- serie_dados # nome esperado pelo script de regressao
-serie_inadp$y <- as.numeric(serie_dados[[value_column]])
+series_data <- serie_dados # data frame used by the analysis scripts
+series_data$y <- as.numeric(serie_dados[[value_column]])
 n_serie <- length(ts_serie)
 if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
 
 # Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.05)), max(1, n_serie - 2 * series_frequency))
+n_teste <- min(max(1, floor(n_serie * 0.1)), max(1, n_serie - 2 * series_frequency))
 n_treino <- n_serie - n_teste
 n_cv_origins_max <- 8L
 
