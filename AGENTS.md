@@ -2,7 +2,7 @@
 
 ## Language and naming
 
-- Write Markdown files and code comments in English. The user-facing guide that explains how to run scripts in `workflows/` may be written in Portuguese.
+- Write code, code comments and Markdown files in English. The user-facing guide that explains how to run scripts in `workflows/` may be written in Portuguese.
 - Use `snake_case` for variable names in R and other code. Follow the existing numbered, descriptive filenames in `R/analysis/` when adding analysis stages.
 - Keep documentation and comments concise and consistent with the code's actual behavior.
 
