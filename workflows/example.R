@@ -15,26 +15,28 @@
 # input_file <- "data/processed/my_series_filtered.csv"
 # preparation_script <- "scripts/preparation/prepare_my_series.R"
 # value_column <- "y"
-# date_column <- "date"           # required when date_granularity is "daily" or "monthly"
-# date_granularity <- "monthly"   # "daily", "monthly", or "manual"
-# series_start <- c(2020, 1)      # required only when date_granularity == "manual"
-# series_frequency <- 12          # ts observations per cycle/year
-# seasonal_frequency <- 12        # positive integer fixes period; -1 estimates on training data
-# boxcox_transformation <- "none" # "none", "auto", or "log"
-# nonseasonal_differencing <- -1L # -1 estimates d on training data; integer >= 0 forces d
+# date_column <- "date"           # required when date_granularity != "manual"
+# date_granularity <- "monthly"   # "daily", "weekly", "monthly", "quarterly", "yearly", or "manual"
+# seasonal_frequency <- 12        # positive integer fixes seasonal period; -1 estimates on training data
+# boxcox_transformation <- "none" # "none", "auto", or "log" (applied BEFORE differencing)
+# arima_differencing <- -1L       # -1 estimates ARIMA d on post-Box-Cox training data; >= 0 forces d
+# seasonal_differencing <- -1L    # -1 estimates SARIMA D at seasonal_frequency; >= 0 forces D
+# sarima_differencing <- -1L      # -1 estimates SARIMA d after applying D seasonal differences; >= 0 forces d
 # series_name <- "My series"
 # series_value_label <- "Value"
 # series_file_prefix <- "my_series"
 #
-# 3. Configure holdout test ratio and candidate shortlist sizes.
+# 3. Configure holdout test ratio, future forecast horizon, and candidate shortlist sizes.
 # test_ratio <- 0.15              # proportion of the series reserved for final test (0 < test_ratio < 1)
+# future_horizon <- -1L           # -1 uses default (60 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
 # pre_cv_model_count <- 12L
 # cv_model_count <- 8L
 # max_cv_origins <- 8L
 #
 # 4. Run the ordered 10-stage analysis pipeline and HTML report generator.
-# Stage 01 builds full_series_raw, train/test splits, Box-Cox objects,
-# seasonal_frequency, differencing orders, and temporal CV parameters.
+# Stage 01 builds companion Date vectors, ts(..., frequency = seasonal_frequency),
+# the one-time Box-Cox bundle, post-Box-Cox ARIMA/SARIMA differencing orders,
+# and temporal cross-validation parameters.
 # analysis_stages <- c(
 #   "01_series_setup.R",
 #   "02_full_series_overview.R",

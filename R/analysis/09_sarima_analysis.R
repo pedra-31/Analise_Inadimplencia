@@ -6,7 +6,9 @@
 # 1.1. Fit candidate SARIMA(p, d, q)(P, D, Q)[s] models
 # ------------------------------------------------------------
 
-sarima_d <- d_order
+# sarima_d_order is estimated post-Box-Cox AFTER applying seasonal_d_order (D)
+# seasonal differences at lag = seasonal_frequency to prevent over-differencing.
+sarima_d <- sarima_d_order
 sarima_period <- seasonal_frequency
 
 sarima_orders <- expand.grid(
@@ -175,40 +177,53 @@ save_stage_table(
 )
 
 if (is_boxcox_applied) {
-  test_plot_boxcox <- autoplot(test_forecast) +
-    autolayer(test_series_boxcox, series = "Observed test (Box-Cox)") +
-    labs(
-      title = paste("09 | SARIMA pre-CV top candidate (Box-Cox scale):", best_model_name),
-      subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label
-    ) +
-    theme_minimal()
+  test_plot_boxcox <- plot_dated_holdout_forecast(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("09 | SARIMA pre-CV top candidate (Box-Cox scale):", best_model_name),
+    subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Observed test (Box-Cox)",
+    show_intervals = TRUE
+  )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "09_sarima_analysis_plot_01_boxcox")
 
   test_forecast_original <- invert_boxcox_forecast(test_forecast, boxcox_lambda)
-  test_plot_original <- autoplot(test_forecast_original) +
-    autolayer(test_series_raw, series = "Observed test") +
-    labs(
-      title = paste("09 | SARIMA pre-CV top candidate (original scale):", best_model_name),
-      subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast_original,
+    model_label = best_model_name,
+    title = paste("09 | SARIMA pre-CV top candidate (original scale):", best_model_name),
+    subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
+    y_label = original_value_label,
+    test_label = "Observed test",
+    show_intervals = TRUE
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "09_sarima_analysis_plot_01_original")
 } else {
-  test_plot_original <- autoplot(test_forecast) +
-    autolayer(test_series_raw, series = "Observed test") +
-    labs(
-      title = paste("09 | SARIMA pre-CV top candidate:", best_model_name),
-      subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("09 | SARIMA pre-CV top candidate:", best_model_name),
+    subtitle = paste("Series:", series_name, "| Final test:", test_size, "observations"),
+    y_label = original_value_label,
+    test_label = "Observed test",
+    show_intervals = TRUE
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "09_sarima_analysis_plot_01_original")
 }
@@ -224,18 +239,19 @@ cat(residual_diagnostics, sep = "\n")
 save_stage_text(residual_diagnostics, 9, "sarima_pre_cv_residual_diagnostics")
 save_last_base_plot("09_sarima_analysis_base_checkresiduals_01")
 
-autoplot(model_residuals) +
-  labs(
-    title = paste("09 | SARIMA pre-CV residuals:", best_model_name),
-    subtitle = series_name,
-    x = "Time",
-    y = "Residual"
-  ) +
-  theme_minimal()
-save_last_series_plot("09_sarima_analysis_plot_02")
+residual_plot <- plot_dated_series(
+  values = model_residuals,
+  dates = train_dates,
+  title = paste("09 | SARIMA pre-CV residuals:", best_model_name),
+  subtitle = series_name,
+  y_label = "Residual",
+  zero_hline = TRUE
+)
+print(residual_plot)
+save_series_plot(residual_plot, "09_sarima_analysis_plot_02")
 
 acf(
-  model_residuals,
+  as.numeric(model_residuals),
   lag.max = min(36L, length(model_residuals) - 1L),
   main = paste("09 | SARIMA pre-CV residual ACF:", best_model_name)
 )

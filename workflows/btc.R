@@ -4,20 +4,22 @@ library(forecast)
 library(ggplot2)
 library(tseries)
 
-# Dataset-specific input, transformation, and evaluation settings.
+# Dataset-specific input, transformation, differencing, and evaluation settings.
 input_file <- "data/processed/btc_filtered.csv"
 preparation_script <- "scripts/preparation/prepare_btc.R"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "daily"
-series_frequency <- 30
-seasonal_frequency <- 7
+seasonal_frequency <- 7         # weekly cycle on daily data; -1 estimates on training data
 boxcox_transformation <- "none" # options: "none", "auto", "log"
-nonseasonal_differencing <- -1L # -1 estimates d automatically; integer >= 0 forces d
+arima_differencing <- -1L       # -1 estimates ARIMA d on post-Box-Cox training data; >= 0 forces d
+seasonal_differencing <- -1L    # -1 estimates SARIMA D at seasonal_frequency; >= 0 forces D
+sarima_differencing <- -1L      # -1 estimates SARIMA d after applying D seasonal differences; >= 0 forces d
 series_name <- "BTC"
 series_value_label <- "Value"
 series_file_prefix <- "btc"
 test_ratio <- 0.10              # proportion of the series reserved for final test (0 < test_ratio < 1)
+future_horizon <- -1L           # -1 uses default (60 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
 pre_cv_model_count <- 12L
 cv_model_count <- 8L
 max_cv_origins <- 8L

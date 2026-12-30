@@ -19,6 +19,7 @@ fit_arima_specification <- function(series_obj, spec) {
   forecast::Arima(
     series_obj,
     order = c(spec$p, spec$d, spec$q),
+    seasonal = c(0L, 0L, 0L),
     include.drift = FALSE,
     method = "ML"
   )
@@ -156,7 +157,7 @@ print(best_model_summary)
 save_stage_text(capture.output(print(best_model_summary)), 8, "summary_arima_selected_cv")
 
 qqnorm(
-  best_model$residuals,
+  as.numeric(best_model$residuals),
   main = paste("08 | ARIMA residual Q-Q plot:", best_model_name)
 )
 save_last_base_plot("08_arima_cross_validation_base_qqnorm_01")
@@ -170,6 +171,7 @@ write.csv(
   data.frame(
     model = best_model_name,
     horizon = seq_len(test_size),
+    date = as.character(test_dates),
     observed = as.numeric(test_series),
     predicted = as.numeric(test_forecast$mean),
     error = as.numeric(test_series) - as.numeric(test_forecast$mean),
@@ -180,50 +182,52 @@ write.csv(
 )
 
 # ------------------------------------------------------------
-# 3.2. Dual-scale final test forecast plots (original and Box-Cox)
+# 3.2. Dual-scale dated final test forecast plots (original and Box-Cox)
 # ------------------------------------------------------------
 
 if (is_boxcox_applied) {
-  test_plot_boxcox <- autoplot(train_series_boxcox, series = "Training (Box-Cox)") +
-    autolayer(test_series_boxcox, series = "Final test (Box-Cox)") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("08 | ARIMA CV-selected model (Box-Cox scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_boxcox <- plot_dated_holdout_forecast(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("08 | ARIMA CV-selected model (Box-Cox scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Final test (Box-Cox)"
+  )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "08_arima_cross_validation_plot_01_boxcox")
 
   test_forecast_original <- invert_boxcox_forecast(test_forecast, boxcox_lambda)
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast_original$mean, series = best_model_name) +
-    labs(
-      title = paste("08 | ARIMA CV-selected model (original scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast_original,
+    model_label = best_model_name,
+    title = paste("08 | ARIMA CV-selected model (original scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "08_arima_cross_validation_plot_01_original")
 } else {
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("08 | ARIMA CV-selected model:", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("08 | ARIMA CV-selected model:", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "08_arima_cross_validation_plot_01_original")
 }
@@ -234,17 +238,18 @@ if (is_boxcox_applied) {
 
 model_residuals <- residuals(best_model)
 
-autoplot(model_residuals) +
-  labs(
-    title = paste("08 | ARIMA CV-selected residuals:", best_model_name),
-    x = "Time",
-    y = "Residual"
-  ) +
-  theme_minimal()
-save_last_series_plot("08_arima_cross_validation_plot_02")
+residual_plot <- plot_dated_series(
+  values = model_residuals,
+  dates = train_dates,
+  title = paste("08 | ARIMA CV-selected residuals:", best_model_name),
+  y_label = "Residual",
+  zero_hline = TRUE
+)
+print(residual_plot)
+save_series_plot(residual_plot, "08_arima_cross_validation_plot_02")
 
 acf(
-  model_residuals,
+  as.numeric(model_residuals),
   lag.max = min(36L, length(model_residuals) - 1L),
   main = paste("08 | ARIMA residual ACF:", best_model_name)
 )
@@ -295,50 +300,45 @@ save_stage_text(
 future_forecast <- forecast::forecast(final_full_model, h = future_horizon)
 
 # ------------------------------------------------------------
-# 4.2. Dual-scale future forecast plots (original and Box-Cox)
+# 4.2. Dual-scale dated future forecast plots (original and Box-Cox)
 # ------------------------------------------------------------
 
 if (is_boxcox_applied) {
-  future_plot_boxcox <- autoplot(future_forecast) +
-    autolayer(full_series_boxcox, series = "Observed (Box-Cox)") +
-    labs(
-      title = paste("08 | ARIMA full-series future forecast (Box-Cox scale):", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_boxcox <- plot_dated_future_forecast(
+    history_values = full_series_boxcox,
+    history_dates = full_dates,
+    forecast_obj = future_forecast,
+    future_dates = future_dates,
+    title = paste("08 | ARIMA full-series future forecast (Box-Cox scale):", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = modeling_value_label,
+    observed_label = "Observed (Box-Cox)"
+  )
   print(future_plot_boxcox)
   save_series_plot(future_plot_boxcox, "08_arima_cross_validation_plot_03_boxcox")
 
   future_forecast_original <- invert_boxcox_forecast(future_forecast, boxcox_lambda)
-  future_plot_original <- autoplot(future_forecast_original) +
-    autolayer(full_series_raw, series = "Observed") +
-    labs(
-      title = paste("08 | ARIMA full-series future forecast (original scale):", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = original_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_original <- plot_dated_future_forecast(
+    history_values = full_series_raw,
+    history_dates = full_dates,
+    forecast_obj = future_forecast_original,
+    future_dates = future_dates,
+    title = paste("08 | ARIMA full-series future forecast (original scale):", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = original_value_label
+  )
   print(future_plot_original)
   save_series_plot(future_plot_original, "08_arima_cross_validation_plot_03_original")
 } else {
-  future_plot_original <- autoplot(future_forecast) +
-    autolayer(full_series_raw, series = "Observed") +
-    labs(
-      title = paste("08 | ARIMA full-series future forecast:", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = original_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_original <- plot_dated_future_forecast(
+    history_values = full_series_raw,
+    history_dates = full_dates,
+    forecast_obj = future_forecast,
+    future_dates = future_dates,
+    title = paste("08 | ARIMA full-series future forecast:", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = original_value_label
+  )
   print(future_plot_original)
   save_series_plot(future_plot_original, "08_arima_cross_validation_plot_03_original")
 }

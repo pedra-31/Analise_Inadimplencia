@@ -3,12 +3,12 @@
 # ============================================================
 
 # ------------------------------------------------------------
-# 1.1. Define candidate ETS structures from training frequency
+# 1.1. Define candidate ETS structures from seasonal frequency
 # ------------------------------------------------------------
 
-# forecast::ets() only supports seasonal state-space components up to period 24.
-# For higher-frequency ts objects (e.g., 30 or 365), "ZZN" automatically selects
-# error and trend components while forcing the seasonal state to "N" (none).
+# Because train_series uses frequency = seasonal_frequency (e.g., 7 on weekly-seasonal
+# daily data or 12 on monthly data), seasonal Holt-Winters models are automatically
+# available whenever seasonal_frequency <= 24; "ZZN" handles any period > 24.
 ets_seasonal_supported <- frequency(train_series) <= 24L
 auto_ets_label <- if (ets_seasonal_supported) {
   "Automatic ETS"
@@ -81,7 +81,7 @@ save_stage_table(ets_comparison, 5, "ets_training_aicc_comparison")
 # 2.1. Evaluate AICc-selected ETS model on final test holdout
 # ------------------------------------------------------------
 
-best_model_name <- ets_comparison$model[1]
+best_model_name <- ets_comparison$model[1L]
 best_model <- candidate_models[[best_model_name]]
 test_forecast <- candidate_forecasts[[best_model_name]]
 
@@ -92,50 +92,52 @@ print(ets_test_metrics)
 save_stage_table(ets_test_metrics, 5, "ets_final_test_metrics")
 
 # ------------------------------------------------------------
-# 2.2. Dual-scale test forecast plots (original and Box-Cox)
+# 2.2. Dual-scale dated test forecast plots (original and Box-Cox)
 # ------------------------------------------------------------
 
 if (is_boxcox_applied) {
-  test_plot_boxcox <- autoplot(train_series_boxcox, series = "Training (Box-Cox)") +
-    autolayer(test_series_boxcox, series = "Final test (Box-Cox)") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("05 | ETS holdout forecast (Box-Cox scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_boxcox <- plot_dated_holdout_forecast(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("05 | ETS holdout forecast (Box-Cox scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Final test (Box-Cox)"
+  )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "05_ets_analysis_plot_01_boxcox")
 
   test_forecast_original <- invert_boxcox_forecast(test_forecast, boxcox_lambda)
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast_original$mean, series = best_model_name) +
-    labs(
-      title = paste("05 | ETS holdout forecast (original scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast_original,
+    model_label = best_model_name,
+    title = paste("05 | ETS holdout forecast (original scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "05_ets_analysis_plot_01_original")
 } else {
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("05 | ETS holdout forecast:", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("05 | ETS holdout forecast:", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "05_ets_analysis_plot_01_original")
 }
@@ -146,14 +148,15 @@ if (is_boxcox_applied) {
 
 model_residuals <- residuals(best_model)
 
-autoplot(model_residuals) +
-  labs(
-    title = paste("05 | ETS training residuals:", best_model_name),
-    x = "Time",
-    y = "Residual"
-  ) +
-  theme_minimal()
-save_last_series_plot("05_ets_analysis_plot_02")
+residual_plot <- plot_dated_series(
+  values = model_residuals,
+  dates = train_dates,
+  title = paste("05 | ETS training residuals:", best_model_name),
+  y_label = "Residual",
+  zero_hline = TRUE
+)
+print(residual_plot)
+save_series_plot(residual_plot, "05_ets_analysis_plot_02")
 
 ggAcf(model_residuals) +
   labs(

@@ -12,7 +12,7 @@ ets_specifications <- list(
   "Damped Holt" = list(model = "AAN", damped = TRUE)
 )
 
-# forecast::ets() rejects seasonal models when ts frequency exceeds 24.
+# forecast::ets() supports seasonal state-space components up to period 24.
 if (frequency(train_series) <= 24L) {
   ets_specifications[["Holt-Winters"]] <- list(model = "AAA", damped = FALSE)
   ets_specifications[["Damped Holt-Winters"]] <- list(model = "AAA", damped = TRUE)
@@ -209,50 +209,52 @@ final_test_metrics$model <- best_model_name
 save_stage_table(final_test_metrics, 6, "ets_final_test_metrics")
 
 # ------------------------------------------------------------
-# 3.2. Dual-scale final test forecast plots (original and Box-Cox)
+# 3.2. Dual-scale dated final test forecast plots (original and Box-Cox)
 # ------------------------------------------------------------
 
 if (is_boxcox_applied) {
-  test_plot_boxcox <- autoplot(train_series_boxcox, series = "Training (Box-Cox)") +
-    autolayer(test_series_boxcox, series = "Final test (Box-Cox)") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("06 | ETS CV-selected model (Box-Cox scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_boxcox <- plot_dated_holdout_forecast(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("06 | ETS CV-selected model (Box-Cox scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Final test (Box-Cox)"
+  )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "06_ets_cross_validation_plot_02_boxcox")
 
   test_forecast_original <- invert_boxcox_forecast(test_forecast, boxcox_lambda)
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast_original$mean, series = best_model_name) +
-    labs(
-      title = paste("06 | ETS CV-selected model (original scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast_original,
+    model_label = best_model_name,
+    title = paste("06 | ETS CV-selected model (original scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "06_ets_cross_validation_plot_02_original")
 } else {
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("06 | ETS CV-selected model:", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("06 | ETS CV-selected model:", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "06_ets_cross_validation_plot_02_original")
 }
@@ -263,14 +265,15 @@ if (is_boxcox_applied) {
 
 model_residuals <- residuals(best_model)
 
-autoplot(model_residuals) +
-  labs(
-    title = paste("06 | ETS CV-selected residuals:", best_model_name),
-    x = "Time",
-    y = "Residual"
-  ) +
-  theme_minimal()
-save_last_series_plot("06_ets_cross_validation_plot_03")
+residual_plot <- plot_dated_series(
+  values = model_residuals,
+  dates = train_dates,
+  title = paste("06 | ETS CV-selected residuals:", best_model_name),
+  y_label = "Residual",
+  zero_hline = TRUE
+)
+print(residual_plot)
+save_series_plot(residual_plot, "06_ets_cross_validation_plot_03")
 
 ggAcf(model_residuals) +
   labs(
@@ -321,50 +324,45 @@ save_stage_text(capture.output(print(final_model_summary)), 6, "summary_ets_full
 future_forecast <- forecast::forecast(final_full_model, h = future_horizon)
 
 # ------------------------------------------------------------
-# 4.2. Dual-scale future forecast plots (original and Box-Cox)
+# 4.2. Dual-scale dated future forecast plots (original and Box-Cox)
 # ------------------------------------------------------------
 
 if (is_boxcox_applied) {
-  future_plot_boxcox <- autoplot(future_forecast) +
-    autolayer(full_series_boxcox, series = "Observed (Box-Cox)") +
-    labs(
-      title = paste("06 | ETS full-series future forecast (Box-Cox scale):", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_boxcox <- plot_dated_future_forecast(
+    history_values = full_series_boxcox,
+    history_dates = full_dates,
+    forecast_obj = future_forecast,
+    future_dates = future_dates,
+    title = paste("06 | ETS full-series future forecast (Box-Cox scale):", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = modeling_value_label,
+    observed_label = "Observed (Box-Cox)"
+  )
   print(future_plot_boxcox)
   save_series_plot(future_plot_boxcox, "06_ets_cross_validation_plot_05_boxcox")
 
   future_forecast_original <- invert_boxcox_forecast(future_forecast, boxcox_lambda)
-  future_plot_original <- autoplot(future_forecast_original) +
-    autolayer(full_series_raw, series = "Observed") +
-    labs(
-      title = paste("06 | ETS full-series future forecast (original scale):", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = original_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_original <- plot_dated_future_forecast(
+    history_values = full_series_raw,
+    history_dates = full_dates,
+    forecast_obj = future_forecast_original,
+    future_dates = future_dates,
+    title = paste("06 | ETS full-series future forecast (original scale):", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = original_value_label
+  )
   print(future_plot_original)
   save_series_plot(future_plot_original, "06_ets_cross_validation_plot_05_original")
 } else {
-  future_plot_original <- autoplot(future_forecast) +
-    autolayer(full_series_raw, series = "Observed") +
-    labs(
-      title = paste("06 | ETS full-series future forecast:", best_model_name),
-      subtitle = series_name,
-      x = "Time",
-      y = original_value_label,
-      colour = NULL,
-      fill = NULL
-    ) +
-    theme_minimal()
+  future_plot_original <- plot_dated_future_forecast(
+    history_values = full_series_raw,
+    history_dates = full_dates,
+    forecast_obj = future_forecast,
+    future_dates = future_dates,
+    title = paste("06 | ETS full-series future forecast:", best_model_name),
+    subtitle = paste(series_name, "| Horizon:", future_horizon),
+    y_label = original_value_label
+  )
   print(future_plot_original)
   save_series_plot(future_plot_original, "06_ets_cross_validation_plot_05_original")
 }

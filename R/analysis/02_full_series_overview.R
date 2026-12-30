@@ -6,25 +6,23 @@
 # 1.1. Full series plot (original and Box-Cox scales)
 # ------------------------------------------------------------
 
-full_plot_original <- autoplot(full_series_raw) +
-  labs(
-    title = paste("02 | Full series (original scale) —", series_name),
-    x = "Time",
-    y = original_value_label
-  ) +
-  theme_minimal()
+full_plot_original <- plot_dated_series(
+  values = full_series_raw,
+  dates = full_dates,
+  title = paste("02 | Full series (original scale) —", series_name),
+  y_label = original_value_label
+)
 print(full_plot_original)
 save_series_plot(full_plot_original, "02_full_series_overview_plot_01_original")
 
 if (is_boxcox_applied) {
-  full_plot_boxcox <- autoplot(full_series_boxcox) +
-    labs(
-      title = paste("02 | Full series (Box-Cox scale) —", series_name),
-      subtitle = sprintf("Training-estimated lambda = %.4g", boxcox_lambda),
-      x = "Time",
-      y = modeling_value_label
-    ) +
-    theme_minimal()
+  full_plot_boxcox <- plot_dated_series(
+    values = full_series_boxcox,
+    dates = full_dates,
+    title = paste("02 | Full series (Box-Cox scale) —", series_name),
+    subtitle = sprintf("Training-estimated lambda = %.4g", boxcox_lambda),
+    y_label = modeling_value_label
+  )
   print(full_plot_boxcox)
   save_series_plot(full_plot_boxcox, "02_full_series_overview_plot_01_boxcox")
 }
@@ -33,32 +31,32 @@ if (is_boxcox_applied) {
 # 1.2. Train and final test split plot (original and Box-Cox scales)
 # ------------------------------------------------------------
 
-split_plot_original <- autoplot(full_series_raw, series = series_name) +
-  autolayer(train_series_raw, series = "Training") +
-  autolayer(test_series_raw, series = "Final test") +
-  labs(
-    title = paste("02 | Train/test split (original scale) —", series_name),
-    subtitle = paste("Final test holdout:", test_size, "observations"),
-    x = "Time",
-    y = original_value_label,
-    colour = NULL
-  ) +
-  theme_minimal()
+split_plot_original <- plot_dated_split(
+  train_values = train_series_raw,
+  train_dates = train_dates,
+  test_values = test_series_raw,
+  test_dates = test_dates,
+  title = paste("02 | Train/test split (original scale) —", series_name),
+  subtitle = paste("Final test holdout:", test_size, "observations"),
+  y_label = original_value_label,
+  train_label = "Training",
+  test_label = "Final test"
+)
 print(split_plot_original)
 save_series_plot(split_plot_original, "02_full_series_overview_plot_02_original")
 
 if (is_boxcox_applied) {
-  split_plot_boxcox <- autoplot(full_series_boxcox, series = series_name) +
-    autolayer(train_series_boxcox, series = "Training (Box-Cox)") +
-    autolayer(test_series_boxcox, series = "Final test (Box-Cox)") +
-    labs(
-      title = paste("02 | Train/test split (Box-Cox scale) —", series_name),
-      subtitle = paste("Final test holdout:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  split_plot_boxcox <- plot_dated_split(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    title = paste("02 | Train/test split (Box-Cox scale) —", series_name),
+    subtitle = paste("Final test holdout:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Final test (Box-Cox)"
+  )
   print(split_plot_boxcox)
   save_series_plot(split_plot_boxcox, "02_full_series_overview_plot_02_boxcox")
 }
@@ -140,59 +138,55 @@ if (is_boxcox_applied) {
 # ============================================================
 
 # ------------------------------------------------------------
-# 3.1. Seasonal cycle plot
+# 3.1. Calendar-aware seasonal cycle plot
 # ------------------------------------------------------------
 
-season_plot_original <- ggseasonplot(
-  full_series_raw,
-  year.labels = TRUE,
-  year.labels.left = TRUE
-) +
-  labs(
-    title = paste("02 | Seasonal behavior (original scale) —", series_name),
-    x = "Cycle position",
-    y = original_value_label
-  ) +
-  theme_minimal()
+season_plot_original <- plot_seasonal_cycle(
+  values = full_series_raw,
+  dates = full_dates,
+  seasonal_frequency = seasonal_frequency,
+  date_granularity = date_granularity,
+  title = paste("02 | Seasonal behavior (original scale) —", series_name),
+  y_label = original_value_label
+)
 print(season_plot_original)
 save_series_plot(season_plot_original, "02_full_series_overview_plot_04_original")
 
 if (is_boxcox_applied) {
-  season_plot_boxcox <- ggseasonplot(
-    full_series_boxcox,
-    year.labels = TRUE,
-    year.labels.left = TRUE
-  ) +
-    labs(
-      title = paste("02 | Seasonal behavior (Box-Cox scale) —", series_name),
-      x = "Cycle position",
-      y = modeling_value_label
-    ) +
-    theme_minimal()
+  season_plot_boxcox <- plot_seasonal_cycle(
+    values = full_series_boxcox,
+    dates = full_dates,
+    seasonal_frequency = seasonal_frequency,
+    date_granularity = date_granularity,
+    title = paste("02 | Seasonal behavior (Box-Cox scale) —", series_name),
+    y_label = modeling_value_label
+  )
   print(season_plot_boxcox)
   save_series_plot(season_plot_boxcox, "02_full_series_overview_plot_04_boxcox")
 }
 
 # ------------------------------------------------------------
-# 3.2. STL decomposition of the full series
+# 3.2. Dated STL decomposition of the full series
 # ------------------------------------------------------------
 
 stl_original <- stl(full_series_raw, s.window = "periodic")
-stl_plot_original <- autoplot(stl_original) +
-  labs(
-    title = paste("02 | STL decomposition (original scale) —", series_name)
-  ) +
-  theme_minimal()
+stl_plot_original <- plot_dated_stl(
+  stl_obj = stl_original,
+  dates = full_dates,
+  title = paste("02 | STL decomposition (original scale) —", series_name),
+  subtitle = paste("Seasonal period:", seasonal_frequency)
+)
 print(stl_plot_original)
 save_series_plot(stl_plot_original, "02_full_series_overview_plot_05_original")
 
 if (is_boxcox_applied) {
   stl_boxcox <- stl(full_series_boxcox, s.window = "periodic")
-  stl_plot_boxcox <- autoplot(stl_boxcox) +
-    labs(
-      title = paste("02 | STL decomposition (Box-Cox scale) —", series_name)
-    ) +
-    theme_minimal()
+  stl_plot_boxcox <- plot_dated_stl(
+    stl_obj = stl_boxcox,
+    dates = full_dates,
+    title = paste("02 | STL decomposition (Box-Cox scale) —", series_name),
+    subtitle = paste("Seasonal period:", seasonal_frequency)
+  )
   print(stl_plot_boxcox)
   save_series_plot(stl_plot_boxcox, "02_full_series_overview_plot_05_boxcox")
 }

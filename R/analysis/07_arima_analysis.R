@@ -3,10 +3,11 @@
 # ============================================================
 
 # ------------------------------------------------------------
-# 1.1. Fit candidate ARIMA(p, d, q) models via maximum likelihood
+# 1.1. Fit candidate non-seasonal ARIMA(p, d, q) models via ML
 # ------------------------------------------------------------
 
-arima_d <- d_order
+# arima_d_order is estimated post-Box-Cox directly on train_series (where D = 0).
+arima_d <- arima_d_order
 arima_orders <- expand.grid(p = 0:3, q = 0:3)
 arima_orders$model <- with(
   arima_orders,
@@ -18,6 +19,7 @@ fit_arima_grid_candidate <- function(p_order, q_order) {
     forecast::Arima(
       train_series,
       order = c(p_order, arima_d, q_order),
+      seasonal = c(0L, 0L, 0L),
       include.drift = FALSE,
       method = "ML"
     ),
@@ -80,6 +82,7 @@ arima_holdout_results <- do.call(rbind, lapply(seq_len(nrow(arima_shortlist)), f
       forecast::Arima(
         subtrain_slice,
         order = c(spec$p, spec$d, spec$q),
+        seasonal = c(0L, 0L, 0L),
         include.drift = FALSE,
         method = "ML"
       ),
@@ -124,7 +127,7 @@ save_stage_table(arima_shortlist, 7, "arima_shortlist")
 # ============================================================
 
 # ------------------------------------------------------------
-# 3.1. Inspect top shortlisted ARIMA candidate and dual-scale forecast
+# 3.1. Inspect top shortlisted ARIMA candidate and dated dual-scale forecast
 # ------------------------------------------------------------
 
 best_model_name <- arima_shortlist$model[1L]
@@ -136,46 +139,48 @@ print(best_model_summary)
 save_stage_text(capture.output(print(best_model_summary)), 7, "summary_best_arima_pre_cv")
 
 if (is_boxcox_applied) {
-  test_plot_boxcox <- autoplot(train_series_boxcox, series = "Training (Box-Cox)") +
-    autolayer(test_series_boxcox, series = "Final test (Box-Cox)") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("07 | ARIMA pre-CV top candidate (Box-Cox scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = modeling_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_boxcox <- plot_dated_holdout_forecast(
+    train_values = train_series_boxcox,
+    train_dates = train_dates,
+    test_values = test_series_boxcox,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("07 | ARIMA pre-CV top candidate (Box-Cox scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = modeling_value_label,
+    train_label = "Training (Box-Cox)",
+    test_label = "Final test (Box-Cox)"
+  )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "07_arima_analysis_plot_01_boxcox")
 
   test_forecast_original <- invert_boxcox_forecast(test_forecast, boxcox_lambda)
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast_original$mean, series = best_model_name) +
-    labs(
-      title = paste("07 | ARIMA pre-CV top candidate (original scale):", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast_original,
+    model_label = best_model_name,
+    title = paste("07 | ARIMA pre-CV top candidate (original scale):", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "07_arima_analysis_plot_01_original")
 } else {
-  test_plot_original <- autoplot(train_series_raw, series = "Training") +
-    autolayer(test_series_raw, series = "Final test") +
-    autolayer(test_forecast$mean, series = best_model_name) +
-    labs(
-      title = paste("07 | ARIMA pre-CV top candidate:", best_model_name),
-      subtitle = paste("Final test:", test_size, "observations"),
-      x = "Time",
-      y = original_value_label,
-      colour = NULL
-    ) +
-    theme_minimal()
+  test_plot_original <- plot_dated_holdout_forecast(
+    train_values = train_series_raw,
+    train_dates = train_dates,
+    test_values = test_series_raw,
+    test_dates = test_dates,
+    forecast_obj = test_forecast,
+    model_label = best_model_name,
+    title = paste("07 | ARIMA pre-CV top candidate:", best_model_name),
+    subtitle = paste("Final test:", test_size, "observations"),
+    y_label = original_value_label
+  )
   print(test_plot_original)
   save_series_plot(test_plot_original, "07_arima_analysis_plot_01_original")
 }

@@ -6,9 +6,12 @@
 # 1.1. Training trend dataset preparation
 # ------------------------------------------------------------
 
+# Keep integer time_index (1..train_size) for numerical OLS estimation while
+# attaching train_dates for calendar-indexed trend and residual plots.
 regression_data <- data.frame(
-  y = as.numeric(train_series),
-  time_index = seq_along(train_series)
+  date = train_dates,
+  time_index = seq_along(train_series),
+  y = as.numeric(train_series)
 )
 
 # ------------------------------------------------------------
@@ -25,50 +28,47 @@ print(regression_summary)
 save_stage_text(capture.output(print(regression_summary)), 4, "regression_summary")
 
 # ------------------------------------------------------------
-# 1.3. Fitted values, residuals, and linear trend plot
+# 1.3. Fitted values, residuals, and dated linear trend plot
 # ------------------------------------------------------------
 
 fitted_values <- fitted(linear_model)
 model_residuals <- residuals(linear_model)
+regression_data$fitted_values <- as.numeric(fitted_values)
 
-ggplot(regression_data, aes(x = time_index, y = y)) +
-  geom_line() +
+trend_plot <- ggplot(regression_data, aes(x = date, y = y)) +
+  geom_line(linewidth = 0.6, colour = "#1f2937") +
   geom_line(
     aes(y = fitted_values),
-    linewidth = 1
+    linewidth = 1,
+    colour = "#2563eb"
   ) +
   labs(
     title = paste("04 | Training linear trend regression —", series_name),
-    x = "Training observation index",
+    x = resolve_time_axis_label(train_dates),
     y = modeling_value_label
   ) +
   theme_minimal()
-save_last_series_plot("04_regression_model_analysis_plot_01")
+trend_plot <- apply_time_axis_scale(trend_plot, train_dates)
+print(trend_plot)
+save_series_plot(trend_plot, "04_regression_model_analysis_plot_01")
 
 # ============================================================
 # 2. REGRESSION RESIDUAL ANALYSIS
 # ============================================================
 
 # ------------------------------------------------------------
-# 2.1. Residuals over training observation index
+# 2.1. Residuals over training calendar dates
 # ------------------------------------------------------------
 
-ggplot(
-  regression_data,
-  aes(x = time_index, y = model_residuals)
-) +
-  geom_line() +
-  geom_hline(
-    yintercept = 0,
-    linetype = "dashed"
-  ) +
-  labs(
-    title = paste("04 | Linear regression residuals —", series_name),
-    x = "Training observation index",
-    y = "Residual"
-  ) +
-  theme_minimal()
-save_last_series_plot("04_regression_model_analysis_plot_02")
+residual_plot <- plot_dated_series(
+  values = model_residuals,
+  dates = train_dates,
+  title = paste("04 | Linear regression residuals —", series_name),
+  y_label = "Residual",
+  zero_hline = TRUE
+)
+print(residual_plot)
+save_series_plot(residual_plot, "04_regression_model_analysis_plot_02")
 
 # ------------------------------------------------------------
 # 2.2. Empirical autocovariance of residuals
@@ -107,15 +107,16 @@ print(autocovariance_table)
 # 2.3. Base R autocovariance and autocorrelation plots
 # ------------------------------------------------------------
 
+# Pass numeric vector to base acf() so lag axes report integer observation lags.
 acf(
-  model_residuals,
+  as.numeric(model_residuals),
   type = "covariance",
   main = paste("04 | Residual autocovariance —", series_name)
 )
 save_last_base_plot("04_regression_model_analysis_base_acf_01")
 
 acf(
-  model_residuals,
+  as.numeric(model_residuals),
   main = paste("04 | Residual ACF —", series_name)
 )
 save_last_base_plot("04_regression_model_analysis_base_acf_02")
@@ -146,8 +147,8 @@ save_stage_table(normality_result, 4, "regression_residual_normality")
 # 3.2. Comprehensive residual diagnostics
 # ------------------------------------------------------------
 
-# forecast::checkresiduals() prints a Ljung-Box test summary and renders a
-# base/grid composite diagnostic plot captured into a PNG artifact.
+# forecast::checkresiduals() prints a Breusch-Godfrey / Ljung-Box test summary
+# and renders a composite diagnostic figure captured into a PNG artifact.
 residual_diagnostics <- capture.output(checkresiduals(linear_model))
 cat(residual_diagnostics, sep = "\n")
 save_stage_text(residual_diagnostics, 4, "regression_residual_diagnostics")
