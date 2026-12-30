@@ -1,69 +1,54 @@
-# GUIA PARA CRIAR UM NOVO WORKFLOW
+# GUIDE FOR CREATING A NEW WORKFLOW
 #
-# Este arquivo e uma referencia para montar um workflow em workflows/.
-# Copie os trechos necessarios para um novo arquivo, preencha os caminhos e
-# parametros da sua serie e execute o novo workflow a partir da raiz do projeto.
-# Os trechos abaixo estao comentados de proposito: este guia nao executa analises.
+# Use this reference template to configure a new dataset entry point in workflows/.
+# Copy the blocks below into a new script, adjust dataset-specific settings, and
+# run it from the repository root. All code lines below remain commented out on
+# purpose so this template never executes analyses directly.
 #
-# 1. Carregue os pacotes usados pelos scripts de R/analysis/.
+# 1. Load required packages used across R/analysis/.
 # library(dplyr)
 # library(forecast)
 # library(ggplot2)
 # library(tseries)
 #
-# 2. Configure a entrada e os metadados da serie.
-# input_file <- "data/processed/minha_serie.csv" # CSV preparado
-# value_column <- "y"                            # coluna numerica a modelar
-# date_column <- "date"                          # coluna de data, se houver
-# series_start <- c(2020, 1)                      # inicio: ano e periodo
-# series_frequency <- 12                          # observacoes por ano
-# seasonal_frequency <- 12                        # inteiro > 0 fixa; -1 estima no treino
-# seasonal_frequency_configured <- seasonal_frequency # preservar flag original para relatorio
-# boxcox_transformation <- "none" # "none", "auto" ou "log"
-# series_name <- "Minha serie"                   # titulos dos graficos
-# series_value_label <- "Valor"                  # rotulo do eixo vertical
+# 2. Configure dataset input, calendar metadata, and modeling options.
+# input_file <- "data/processed/my_series_filtered.csv"
+# preparation_script <- "scripts/preparation/prepare_my_series.R"
+# value_column <- "y"
+# date_column <- "date"           # required when date_granularity is "daily" or "monthly"
+# date_granularity <- "monthly"   # "daily", "monthly", or "manual"
+# series_start <- c(2020, 1)      # required only when date_granularity == "manual"
+# series_frequency <- 12          # ts observations per cycle/year
+# seasonal_frequency <- 12        # positive integer fixes period; -1 estimates on training data
+# boxcox_transformation <- "none" # "none", "auto", or "log"
+# nonseasonal_differencing <- -1L # -1 estimates d on training data; integer >= 0 forces d
+# series_name <- "My series"
+# series_value_label <- "Value"
+# series_file_prefix <- "my_series"
 #
-# Para dados diarios com datas consecutivas, use series_frequency <- 365,
-# seasonal_frequency <- 7 (ciclo semanal) e derive series_start da primeira
-# data usando ano e dia do ano. Confira as datas antes de criar o objeto ts.
+# 3. Configure holdout test ratio and candidate shortlist sizes.
+# test_ratio <- 0.15              # proportion of the series reserved for final test (0 < test_ratio < 1)
+# pre_cv_model_count <- 12L
+# cv_model_count <- 8L
+# max_cv_origins <- 8L
 #
-# nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
-#
-# 3. Configure nomes de saida e tamanhos das listas de modelos.
-# n_modelos_pre_cv <- 12 # candidatos levados da analise inicial para refinamento
-# n_modelos_cv <- 8      # candidatos enviados a validacao cruzada
-# series_file_prefix <- "minha_serie" # prefixo dos CSVs em data/processed/
-# series_output_path <- function(file_name) {
-#   file.path("data/processed", paste0(series_file_prefix, "_", file_name))
-# }
-# source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
-# source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
-#
-# 4. Le, valida as datas diarias consecutivas e monta a serie temporal.
-# serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
-# stopifnot(value_column %in% names(serie_dados))
-# series_data <- serie_dados # data frame used by the analysis scripts
-# series_data$y <- as.numeric(serie_dados[[value_column]])
-# ts_serie <- ts(series_data$y, start = series_start,
-#                frequency = series_frequency)
-# n_serie <- length(ts_serie)
-# A etapa 01 cria ts_treino e resolve seasonal_frequency com essa serie.
-#
-# 5. Separa teste final e define a validacao temporal.
-# n_teste <- floor(n_serie * 0.15) # pontos finais reservados para avaliacao
-# n_treino <- n_serie - n_teste
-# n_cv_origins_max <- 8            # maximo de origens; demais parametros sao calculados na etapa 01
-#
-# 6. Executa os scripts na ordem: cada etapa usa objetos produzidos antes.
-# scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
-#              "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
-#              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
-#              "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
-# for (script in scripts) {
-#   source(file.path("R", "analysis", script), local = .GlobalEnv)
+# 4. Run the ordered 10-stage analysis pipeline and HTML report generator.
+# Stage 01 builds full_series_raw, train/test splits, Box-Cox objects,
+# seasonal_frequency, differencing orders, and temporal CV parameters.
+# analysis_stages <- c(
+#   "01_series_setup.R",
+#   "02_full_series_overview.R",
+#   "03_stationarity_and_differencing.R",
+#   "04_regression_model_analysis.R",
+#   "05_ets_analysis.R",
+#   "06_ets_cross_validation.R",
+#   "07_arima_analysis.R",
+#   "08_arima_cross_validation.R",
+#   "09_sarima_analysis.R",
+#   "10_sarima_cross_validation.R"
+# )
+# for (stage_script in analysis_stages) {
+#   source(file.path("R", "analysis", stage_script), local = .GlobalEnv, print.eval = TRUE)
 # }
 # source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
 # generate_series_report(series_file_prefix, series_name)
-#
-# Ajuste os parametros ao calendario e ao tamanho da serie. Verifique os nomes
-# dos objetos usados pelos scripts de analise antes de adicionar um workflow.

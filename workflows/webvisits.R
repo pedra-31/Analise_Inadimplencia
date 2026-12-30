@@ -1,65 +1,44 @@
-# Workflow da serie diaria de visitas unicas. Execute da raiz do projeto.
+# Daily unique website visits workflow entry point. Run from the repository root.
 library(dplyr)
 library(forecast)
 library(ggplot2)
 library(tseries)
 
-# Configuracao da entrada e dos graficos.
-input_file <- "data/processed/webvisits_filtered.csv" # CSV preparado
-value_column <- "y"                                  # valor modelado
-date_column <- "date"                                # data de cada observacao
-series_frequency <- 365                                # eixo temporal diario em anos
-seasonal_frequency <- 7                                 # ciclo semanal para SARIMA
-seasonal_frequency_configured <- seasonal_frequency
-boxcox_transformation <- "none" # opcoes: none, auto, log
-nonseasonal_differencing <- 1                        # -1 estima d automaticamente; inteiro >= 0 força d
-series_name <- "Visitas unicas"
-series_value_label <- "Visitas unicas"
+# Dataset-specific input, transformation, and evaluation settings.
+input_file <- "data/processed/webvisits_filtered.csv"
+preparation_script <- "scripts/preparation/prepare_webvisits.R"
+value_column <- "y"
+date_column <- "date"
+date_granularity <- "daily"
+series_frequency <- 365
+seasonal_frequency <- 7
+boxcox_transformation <- "none" # options: "none", "auto", "log"
+nonseasonal_differencing <- 1L  # -1 estimates d automatically; integer >= 0 forces d
+series_name <- "Unique visits"
+series_value_label <- "Unique visits"
 series_file_prefix <- "webvisits"
-n_modelos_pre_cv <- 12                                  # candidatos antes do refinamento
-n_modelos_cv <- 8                                       # candidatos levados a CV
-series_output_path <- function(file_name) {
-  file.path("data/processed", paste0(series_file_prefix, "_", file_name))
+test_ratio <- 0.05              # proportion of the series reserved for final test (0 < test_ratio < 1)
+pre_cv_model_count <- 12L
+cv_model_count <- 8L
+max_cv_origins <- 8L
+
+analysis_stages <- c(
+  "01_series_setup.R",
+  "02_full_series_overview.R",
+  "03_stationarity_and_differencing.R",
+  "04_regression_model_analysis.R",
+  "05_ets_analysis.R",
+  "06_ets_cross_validation.R",
+  "07_arima_analysis.R",
+  "08_arima_cross_validation.R",
+  "09_sarima_analysis.R",
+  "10_sarima_cross_validation.R"
+)
+
+for (stage_script in analysis_stages) {
+  message("Running R/analysis/", stage_script)
+  source(file.path("R", "analysis", stage_script), local = .GlobalEnv, print.eval = TRUE)
 }
 
-# Le, valida as datas diarias consecutivas e monta a serie temporal.
-if (!file.exists(input_file)) {
-  stop("Arquivo tratado nao encontrado: ", input_file,
-       ". Execute scripts/preparation/prepare_webvisits.R.")
-}
-serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
-if (!value_column %in% names(serie_dados)) stop("Coluna nao encontrada: ", value_column)
-if (anyNA(serie_dados[[value_column]])) stop("A serie contem valores ausentes.")
-if (!date_column %in% names(serie_dados)) stop("Coluna de datas nao encontrada: ", date_column)
-datas_serie <- as.Date(serie_dados[[date_column]])
-if (anyNA(datas_serie)) stop("A coluna de datas contem valores invalidos.")
-if (length(datas_serie) > 1 && any(as.integer(diff(datas_serie)) != 1)) {
-  stop("Esperava observacoes diarias consecutivas em ", input_file, ".")
-}
-series_start <- c(as.integer(format(datas_serie[1], "%Y")),
-                  as.integer(format(datas_serie[1], "%j")))
-ts_serie <- ts(as.numeric(serie_dados[[value_column]]), start = series_start,
-               frequency = series_frequency)
-series_data <- serie_dados # data frame used by the analysis scripts
-series_data$y <- as.numeric(serie_dados[[value_column]])
-n_serie <- length(ts_serie)
-if (n_serie < max(8, 2 * series_frequency)) stop("Serie curta demais para a analise.")
-
-# Corte final e parametros usados pela validacao cruzada temporal.
-n_teste <- min(max(1, floor(n_serie * 0.05)), max(1, n_serie - max(8, 2 * series_frequency)))
-n_treino <- n_serie - n_teste
-n_cv_origins_max <- 8L
-
-dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
-source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
-source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
-scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
-             "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
-             "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
-             "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
-for (script in scripts) {
-  message("Executando R/analysis/", script)
-  source(file.path("R", "analysis", script), local = .GlobalEnv, print.eval = TRUE)
-}
 source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
 generate_series_report(series_file_prefix, series_name)
