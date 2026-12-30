@@ -371,11 +371,11 @@ if (!is.numeric(configured_future_horizon) || length(configured_future_horizon) 
 }
 configured_future_horizon <- as.integer(configured_future_horizon)
 
-# Resolve future_horizon: -1 selects calendar defaults (60 daily, 12 monthly,
+# Resolve future_horizon: -1 selects calendar defaults (30 daily, 12 monthly,
 # 2 * seasonal_frequency otherwise); positive integer uses the workflow override.
 future_horizon <- if (configured_future_horizon == -1L) {
   if (date_granularity == "daily") {
-    60L
+    30L
   } else if (date_granularity == "monthly") {
     12L
   } else {
