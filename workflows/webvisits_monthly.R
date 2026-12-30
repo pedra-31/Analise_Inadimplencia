@@ -18,7 +18,7 @@ series_name <- "Monthly unique visits"
 series_value_label <- "Monthly unique visits"
 series_file_prefix <- "webvisits_monthly"
 test_ratio <- 0.15              # proportion of the series reserved for final test (0 < test_ratio < 1)
-future_horizon <- -1L           # -1 uses default (60 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
+future_horizon <- -1L           # -1 uses default (30 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
 pre_cv_model_count <- 12L
 cv_model_count <- 8L
 max_cv_origins <- 8L
