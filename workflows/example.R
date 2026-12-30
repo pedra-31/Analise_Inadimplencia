@@ -13,7 +13,6 @@
 #
 # 2. Configure dataset input, calendar metadata, and modeling options.
 # input_file <- "data/processed/my_series_filtered.csv"
-# preparation_script <- "scripts/preparation/prepare_my_series.R"
 # value_column <- "y"
 # date_column <- "date"           # required when date_granularity != "manual"
 # date_granularity <- "monthly"   # "daily", "weekly", "monthly", "quarterly", "yearly", or "manual"

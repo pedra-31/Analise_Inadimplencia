@@ -6,6 +6,24 @@
 # 1.1. Initialize output directory, artifact cleanup, and helpers
 # ------------------------------------------------------------
 
+# Clear derived pipeline objects from any previous workflow run in the same
+# interactive R session so stale splits or shortlists never carry over.
+stale_session_objects <- intersect(
+  ls(envir = .GlobalEnv),
+  c(
+    "test_size", "train_size", "series_length",
+    "full_series_raw", "train_series_raw", "test_series_raw",
+    "full_series_boxcox", "train_series_boxcox", "test_series_boxcox",
+    "train_series", "test_series", "full_series_modeling",
+    "full_dates", "train_dates", "test_dates", "future_dates",
+    "arima_d_order", "seasonal_d_order", "sarima_d_order",
+    "arima_shortlist", "sarima_shortlist"
+  )
+)
+if (length(stale_session_objects)) {
+  rm(list = stale_session_objects, envir = .GlobalEnv)
+}
+
 output_dir <- if (exists("output_dir", inherits = TRUE)) output_dir else "data/processed"
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -117,12 +135,7 @@ if (!is.character(date_granularity) || length(date_granularity) != 1L ||
 }
 
 if (!exists("input_file", inherits = TRUE) || !file.exists(input_file)) {
-  prep_hint <- if (exists("preparation_script", inherits = TRUE) && nzchar(preparation_script)) {
-    paste0(" Run ", preparation_script, " first.")
-  } else {
-    ""
-  }
-  stop("Prepared input file not found: ", input_file, ".", prep_hint)
+  stop("Prepared input file not found: ", input_file, ".")
 }
 
 input_table <- read.csv(input_file, stringsAsFactors = FALSE)
@@ -193,20 +206,19 @@ if (series_length < min_required_length) {
   stop("Series is too short for analysis (", series_length, " observations).")
 }
 
-if (!exists("test_size", inherits = FALSE)) {
-  if (!exists("test_ratio", inherits = TRUE)) {
-    stop("Workflow must define either test_ratio or test_size.")
-  }
-  if (!is.numeric(test_ratio) || length(test_ratio) != 1L ||
-      is.na(test_ratio) || !is.finite(test_ratio) ||
-      test_ratio <= 0 || test_ratio >= 1) {
-    stop("test_ratio must be a finite numeric value strictly between 0 and 1.")
-  }
-  test_size <- min(
-    max(1L, as.integer(floor(series_length * test_ratio))),
-    max(1L, series_length - min_train_observations)
-  )
+if (!exists("test_ratio", inherits = TRUE)) {
+  stop("Workflow must define test_ratio.")
 }
+if (!is.numeric(test_ratio) || length(test_ratio) != 1L ||
+    is.na(test_ratio) || !is.finite(test_ratio) ||
+    test_ratio <= 0 || test_ratio >= 1) {
+  stop("test_ratio must be a finite numeric value strictly between 0 and 1.")
+}
+
+test_size <- min(
+  max(1L, as.integer(floor(series_length * test_ratio))),
+  max(1L, series_length - min_train_observations)
+)
 
 train_size <- series_length - as.integer(test_size)
 if (train_size <= 0L || test_size <= 0L) {

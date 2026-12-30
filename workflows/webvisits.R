@@ -6,7 +6,6 @@ library(tseries)
 
 # Dataset-specific input, transformation, differencing, and evaluation settings.
 input_file <- "data/processed/webvisits_filtered.csv"
-preparation_script <- "scripts/preparation/prepare_webvisits.R"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "daily"

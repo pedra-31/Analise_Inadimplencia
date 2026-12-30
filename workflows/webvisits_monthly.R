@@ -6,7 +6,6 @@ library(tseries)
 
 # Dataset-specific input, transformation, differencing, and evaluation settings.
 input_file <- "data/processed/webvisits_monthly_filtered.csv"
-preparation_script <- "scripts/preparation/prepare_webvisits_monthly.R"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "monthly"
@@ -20,7 +19,6 @@ series_value_label <- "Monthly unique visits"
 series_file_prefix <- "webvisits_monthly"
 test_ratio <- 0.15              # proportion of the series reserved for final test (0 < test_ratio < 1)
 future_horizon <- -1L           # -1 uses default (60 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
-min_train_size <- 24L
 pre_cv_model_count <- 12L
 cv_model_count <- 8L
 max_cv_origins <- 8L
