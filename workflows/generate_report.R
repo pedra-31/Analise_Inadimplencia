@@ -1,9 +1,9 @@
 # ============================================================
-# 1. HTML REPORT GENERATION FOR STAGES 01 TO 10
+# 1. QUARTO-INSPIRED HTML REPORT GENERATION (STAGES 01 TO 10)
 # ============================================================
 
 # ------------------------------------------------------------
-# 1.1. Assemble stage artifacts and paired original/Box-Cox plots
+# 1.1. Assemble stage artifacts, wide tables, formulas, and plots
 # ------------------------------------------------------------
 
 generate_series_report <- function(series_file_prefix,
@@ -19,29 +19,13 @@ generate_series_report <- function(series_file_prefix,
     stop("Results directory not found: ", output_dir)
   }
 
-  escape_html <- function(text) {
-    text <- as.character(text)
-    text <- gsub("&", "&amp;", text, fixed = TRUE)
-    text <- gsub("<", "&lt;", text, fixed = TRUE)
-    text <- gsub(">", "&gt;", text, fixed = TRUE)
-    text <- gsub('"', "&quot;", text, fixed = TRUE)
-    text <- gsub("'", "&#39;", text, fixed = TRUE)
-    text[is.na(text)] <- ""
-    text
+  helpers_path <- file.path("R", "utils", "html_report_helpers.R")
+  if (!file.exists(helpers_path)) {
+    stop("Report helpers not found: ", helpers_path)
   }
+  source(helpers_path, local = TRUE)
 
-  stage_titles <- c(
-    "Series setup, split, and transformation configuration",
-    "Full-series visualization, seasonality, and descriptive statistics",
-    "Training autocorrelation, differencing, and stationarity diagnostics",
-    "Linear trend regression and residual diagnostics",
-    "Initial ETS modeling and holdout evaluation",
-    "ETS rolling-origin cross-validation and full-series future forecast",
-    "Initial ARIMA search and shortlist selection",
-    "ARIMA rolling-origin cross-validation and full-series future forecast",
-    "Initial SARIMA search and shortlist selection",
-    "SARIMA rolling-origin cross-validation and full-series future forecast"
-  )
+  stage_meta_list <- get_report_stage_metadata()
 
   all_paths <- list.files(output_dir, full.names = TRUE)
   matching_paths <- all_paths[startsWith(
@@ -70,7 +54,15 @@ generate_series_report <- function(series_file_prefix,
 
   artifact_stages <- vapply(relative_names, resolve_output_stage, integer(1))
 
-  render_table <- function(path) {
+  # Read Stage 01 configuration CSV (if available) for the executive header badges.
+  config_idx <- which(relative_names == "resultado_etapa_01_series_configuration.csv")
+  config_df <- if (length(config_idx)) {
+    tryCatch(read.csv(matching_paths[config_idx[1L]], stringsAsFactors = FALSE), error = function(err) NULL)
+  } else {
+    NULL
+  }
+
+  render_table_artifact <- function(path, stage_num) {
     table_data <- tryCatch(read.csv(path, stringsAsFactors = FALSE), error = function(err) NULL)
     if (is.null(table_data)) {
       return(paste0(
@@ -78,53 +70,69 @@ generate_series_report <- function(series_file_prefix,
         escape_html(basename(path)), ".</p>"
       ))
     }
-    headers <- paste0("<th>", escape_html(names(table_data)), "</th>", collapse = "")
-    rows <- if (nrow(table_data) > 0L) {
-      vapply(seq_len(nrow(table_data)), function(row_idx) {
-        row_values <- as.character(unlist(table_data[row_idx, , drop = FALSE], use.names = FALSE))
-        paste0(
-          "<tr><td>",
-          paste(escape_html(row_values), collapse = "</td><td>"),
-          "</td></tr>"
-        )
-      }, character(1))
-    } else {
-      "<tr><td colspan=\"100\">No rows to display.</td></tr>"
-    }
 
     relative_name <- relative_names[match(path, matching_paths)]
-    title <- sub("\\.(csv|txt)$", "", relative_name)
-    title <- sub("^resultado_etapa_[0-9]{2}_", "", title)
-    title <- gsub("_", " ", title, fixed = TRUE)
+    title <- humanize_artifact_title(relative_name)
+
+    # 1. Stage 01 single-row configuration -> simple topic bullet list.
+    if (relative_name == "resultado_etapa_01_series_configuration.csv" && nrow(table_data) == 1L) {
+      return(render_config_summary(table_data))
+    }
+
+    # 2. Residual normality tests -> explicit H0 reject / do-not-reject decision at 95% confidence.
+    if (grepl("normality\\.csv$", relative_name, ignore.case = TRUE) &&
+        all(c("test", "p_value") %in% names(table_data))) {
+      return(render_normality_test_artifact(table_data, title, alpha = 0.05))
+    }
+
+    # 3. Long-format holdout-size analysis -> wide comparison matrix (rows = model, cols = holdout sizes).
+    if (grepl("_(holdout_size_analysis|analise_por_tamanho_teste)\\.csv$", relative_name) &&
+        all(c("model", "holdout_size", "rmse") %in% names(table_data))) {
+      wide_df <- pivot_holdout_size_wide(table_data)
+      return(paste0(
+        "<div class=\"artifact\">",
+        "<h3>", escape_html(title), "</h3>",
+        "<p class=\"table-note\">Pivoted from long format to wide format (RMSE per internal holdout window). Sorted by ascending mean RMSE.</p>",
+        render_html_table(wide_df, highlight_best = TRUE),
+        "</div>"
+      ))
+    }
+
+    # 3. Long-format CV by horizon -> tabbed wide matrices per metric (RMSE, MAE, Error SD, Error Variance).
+    if (grepl("_cv_(by_horizon|por_horizonte)\\.csv$", relative_name) &&
+        all(c("model", "horizon") %in% names(table_data))) {
+      tabset_id <- sprintf("stage-%02d-%s", stage_num, gsub("[^a-zA-Z0-9]+", "-", sub("\\.csv$", "", relative_name)))
+      return(render_cv_by_horizon_tabset(table_data, title, tabset_id))
+    }
+
+    # 4. Standard tabular artifact.
     paste0(
-      "<div class=\"artifact\"><h3>", escape_html(title),
-      "</h3><div class=\"table-wrap\"><table><thead><tr>", headers,
-      "</tr></thead><tbody>", paste(rows, collapse = ""),
-      "</tbody></table></div></div>"
+      "<div class=\"artifact\"><h3>", escape_html(title), "</h3>",
+      render_html_table(table_data, highlight_best = TRUE),
+      "</div>"
     )
   }
 
-  render_text <- function(path) {
+  render_text_artifact <- function(path) {
     text_lines <- tryCatch(
       readLines(path, warn = FALSE, encoding = "UTF-8"),
       error = function(err) character()
     )
     relative_name <- relative_names[match(path, matching_paths)]
-    title <- sub("^resultado_etapa_[0-9]{2}_", "", sub("\\.txt$", "", relative_name))
-    title <- gsub("_", " ", title, fixed = TRUE)
+    title <- humanize_artifact_title(relative_name)
     paste0(
-      "<div class=\"artifact\"><h3>", escape_html(title),
-      "</h3><pre>", escape_html(paste(text_lines, collapse = "\n")), "</pre></div>"
+      "<details class=\"text-artifact\" open><summary>", escape_html(title),
+      "</summary><pre>", escape_html(paste(text_lines, collapse = "\n")),
+      "</pre></details>"
     )
   }
 
   render_single_figure <- function(path) {
     relative_name <- relative_names[match(path, matching_paths)]
-    caption <- sub("\\.png$", "", sub("^grafico_[0-9]{2}_", "", relative_name))
-    caption <- gsub("_", " ", caption, fixed = TRUE)
+    caption <- humanize_artifact_title(relative_name)
     paste0(
       "<figure><img src=\"", escape_html(basename(path)),
-      "\" alt=\"", escape_html(caption), "\"><figcaption>",
+      "\" alt=\"", escape_html(caption), "\" loading=\"lazy\"><figcaption>",
       escape_html(caption), "</figcaption></figure>"
     )
   }
@@ -142,7 +150,6 @@ generate_series_report <- function(series_file_prefix,
     vapply(unique_stems, function(stem) {
       group_paths <- chart_paths[chart_stems == stem]
       if (length(group_paths) > 1L) {
-        # Order original scale first, followed by Box-Cox scale.
         is_orig <- grepl("_original\\.png$", group_paths, ignore.case = TRUE)
         ordered_paths <- c(group_paths[is_orig], group_paths[!is_orig])
         figures_html <- paste(vapply(ordered_paths, render_single_figure, character(1)), collapse = "\n")
@@ -153,39 +160,116 @@ generate_series_report <- function(series_file_prefix,
     }, character(1))
   }
 
-  sections <- lapply(seq_along(stage_titles), function(stage_num) {
+  render_stage_callouts <- function(meta) {
+    desc_html <- paste0(
+      "<div class=\"callout\">",
+      "<div class=\"callout-title\">Stage Overview</div>",
+      "<p>", escape_html(meta$description), "</p>",
+      "</div>"
+    )
+
+    formula_html <- ""
+    if (length(meta$formulas)) {
+      formula_items <- vapply(names(meta$formulas), function(label) {
+        paste0(
+          "<div class=\"formula-item\">",
+          "<div class=\"formula-label\">", escape_html(label), "</div>",
+          "<div class=\"formula-math\">", meta$formulas[[label]], "</div>",
+          "</div>"
+        )
+      }, character(1))
+      formula_html <- paste0(
+        "<div class=\"callout callout-formula\">",
+        "<div class=\"callout-title\">Mathematical Formulation</div>",
+        "<div class=\"formula-grid\">", paste(formula_items, collapse = ""), "</div>",
+        "</div>"
+      )
+    }
+
+    c(desc_html, formula_html)
+  }
+
+  toc_items <- vapply(stage_meta_list, function(meta) {
+    stage_id <- sprintf("stage-%02d", meta$stage)
+    sprintf(
+      "<li><a class=\"toc-link\" href=\"#%s\">%02d. %s</a></li>",
+      stage_id, meta$stage, escape_html(meta$title)
+    )
+  }, character(1))
+
+  sections <- lapply(stage_meta_list, function(meta) {
+    stage_num <- meta$stage
     in_stage <- !is.na(artifact_stages) & artifact_stages == stage_num
-    csv_paths <- sort(matching_paths[in_stage & grepl("\\.csv$", relative_names, ignore.case = TRUE)])
+
+    csv_indices <- which(in_stage & grepl("\\.csv$", relative_names, ignore.case = TRUE))
+    csv_order <- order(matching_paths[csv_indices])
+    csv_paths <- matching_paths[csv_indices[csv_order]]
+    csv_rels <- relative_names[csv_indices[csv_order]]
+    csv_paths <- deduplicate_stage_csvs(csv_paths, csv_rels)
+
     text_paths <- sort(matching_paths[in_stage & grepl("\\.txt$", relative_names, ignore.case = TRUE)])
     chart_paths <- sort(matching_paths[in_stage & grepl("^grafico_[0-9]{2}_.*\\.png$", relative_names, ignore.case = TRUE)])
 
-    section_items <- c(
-      vapply(csv_paths, render_table, character(1)),
-      vapply(text_paths, render_text, character(1)),
+    artifact_items <- c(
+      vapply(csv_paths, render_table_artifact, character(1), stage_num = stage_num),
+      vapply(text_paths, render_text_artifact, character(1)),
       render_stage_charts(chart_paths)
     )
-    if (!length(section_items)) {
-      section_items <- "<p>No saved artifacts for this stage.</p>"
+    if (!length(artifact_items)) {
+      artifact_items <- "<p class=\"empty-note\">No saved artifacts for this stage.</p>"
     }
 
     paste0(
-      "<section id=\"stage-", sprintf("%02d", stage_num), "\"><h2>",
-      sprintf("%02d", stage_num), ". ", stage_titles[stage_num], "</h2>",
-      paste(section_items, collapse = "\n"), "</section>"
+      "<section class=\"stage\" id=\"stage-", sprintf("%02d", stage_num), "\">",
+      "<div class=\"stage-header\">",
+      "<h2>Stage ", sprintf("%02d", stage_num), " - ", escape_html(meta$title), "</h2>",
+      "</div>",
+      paste(render_stage_callouts(meta), collapse = "\n"),
+      "\n",
+      paste(artifact_items, collapse = "\n"),
+      "</section>"
     )
   })
 
   report_path <- file.path(output_dir, paste0(series_file_prefix, "_relatorio.html"))
   html_lines <- c(
     "<!doctype html>",
-    "<html lang=\"en\"><head><meta charset=\"utf-8\">",
-    paste0("<title>Report - ", escape_html(series_name), "</title>"),
-    "<style>body{font:16px Arial,sans-serif;max-width:1200px;margin:2rem auto;padding:0 1rem;color:#222}h1,h2{color:#17365d}section{margin:2.5rem 0;padding-top:.5rem;border-top:2px solid #dce4ed}.artifact{margin:1.5rem 0}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #ccc;padding:.45rem;text-align:left;vertical-align:top}th{background:#edf2f7}figure{margin:1.5rem 0}img{max-width:100%;height:auto}figcaption{color:#555;margin-top:.4rem}.plot-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:1.25rem;align-items:start;margin:1.5rem 0;padding:1rem;background:#fafbfc;border:1px dashed #cbd5e1;border-radius:6px}.plot-pair figure{margin:0}pre{white-space:pre-wrap;background:#f5f7fa;border:1px solid #dce4ed;padding:1rem;overflow-x:auto}.error{color:#a00}</style>",
-    "</head><body>",
-    paste0("<h1>Time-Series Report: ", escape_html(series_name), "</h1>"),
-    paste0("<p>Artifact prefix: <code>", escape_html(series_file_prefix), "</code></p>"),
+    "<html lang=\"en\">",
+    "<head>",
+    "<meta charset=\"utf-8\">",
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+    paste0("<title>Time-Series Report &mdash; ", escape_html(series_name), "</title>"),
+    "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css\" crossorigin=\"anonymous\">",
+    "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js\" crossorigin=\"anonymous\"></script>",
+    "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js\" crossorigin=\"anonymous\"></script>",
+    "<style>",
+    build_quarto_style_css(),
+    "</style>",
+    "</head>",
+    "<body>",
+    "<main class=\"main-content\">",
+    "<header class=\"report-header\">",
+    "<p class=\"report-kicker\">Automated Time-Series Analysis Pipeline</p>",
+    paste0("<h1>", escape_html(series_name), "</h1>"),
+    render_executive_badges(config_df, series_file_prefix),
+    "</header>",
+    "<nav class=\"toc-top\" aria-label=\"Table of contents\">",
+    "<div class=\"toc-top-header\">",
+    "<span class=\"toc-brand\">Table of Contents</span>",
+    "<button type=\"button\" id=\"toggle-details-btn\" class=\"btn-subtle\">Collapse all text outputs</button>",
+    "</div>",
+    "<ul class=\"toc-list\">",
+    paste(toc_items, collapse = "\n"),
+    "</ul>",
+    "</nav>",
     unlist(sections, use.names = FALSE),
-    "</body></html>"
+    "</main>",
+    "<div id=\"chart-lightbox\" class=\"lightbox\" role=\"dialog\" aria-label=\"Enlarged figure\"><img id=\"chart-lightbox-img\" src=\"\" alt=\"\"></div>",
+    "<script>",
+    build_report_js(),
+    "</script>",
+    "</body>",
+    "</html>"
   )
 
   writeLines(html_lines, report_path, useBytes = TRUE)
