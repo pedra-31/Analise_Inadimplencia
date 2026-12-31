@@ -1,6 +1,6 @@
 # Prepare daily Bitcoin closing price series from raw CSV data.
 input_file <- "data/raw/btc.csv"
-output_file <- "data/processed/btc_filtered.csv"
+output_file <- "data/processed/prepared_series/btc_filtered.csv"
 
 if (!file.exists(input_file)) {
   stop("Raw input file not found: ", input_file)

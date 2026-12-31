@@ -1,6 +1,6 @@
 # Prepare daily unique website visits series from raw source file.
 input_file <- "data/raw/daily-website-visitors.xls"
-output_file <- "data/processed/webvisits_filtered.csv"
+output_file <- "data/processed/prepared_series/webvisits_filtered.csv"
 
 if (!file.exists(input_file)) {
   stop("Raw input file not found: ", input_file)

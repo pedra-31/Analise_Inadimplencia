@@ -1,6 +1,6 @@
 # Prepare monthly Central Bank credit default rate series from raw CSV data.
 input_file <- "data/raw/serie_temporal_inadimplencia_total.csv"
-output_file <- "data/processed/serie_temporal_inadimplencia_filtered.csv"
+output_file <- "data/processed/prepared_series/serie_temporal_inadimplencia_filtered.csv"
 
 if (!file.exists(input_file)) {
   stop("Raw input file not found: ", input_file)

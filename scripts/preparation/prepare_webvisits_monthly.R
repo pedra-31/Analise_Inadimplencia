@@ -1,6 +1,6 @@
 # Aggregate daily unique website visits from the raw source file into monthly totals.
 input_file <- "data/raw/daily-website-visitors.xls"
-output_file <- "data/processed/webvisits_monthly_filtered.csv"
+output_file <- "data/processed/prepared_series/webvisits_monthly_filtered.csv"
 
 if (!file.exists(input_file)) {
   stop("Raw input file not found: ", input_file)

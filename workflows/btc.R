@@ -5,7 +5,7 @@ library(ggplot2)
 library(tseries)
 
 # Dataset-specific input, transformation, differencing, and evaluation settings.
-input_file <- "data/processed/btc_filtered.csv"
+input_file <- "data/processed/prepared_series/btc_filtered.csv"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "daily"

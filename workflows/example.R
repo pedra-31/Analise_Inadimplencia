@@ -17,7 +17,7 @@
 # library(tseries)
 #
 # 2. Configure dataset input, calendar metadata, and output identifiers.
-# input_file <- "data/processed/my_series_filtered.csv" # required: path to prepared CSV
+# input_file <- "data/processed/prepared_series/my_series_filtered.csv" # required: path to prepared CSV
 # value_column <- "y"                                    # required: numeric target column
 # date_column <- "date"                                  # required when date_granularity != "manual"
 # date_granularity <- "monthly"                          # optional (default "manual"): "daily", "weekly", "monthly", "quarterly", "yearly", "manual"

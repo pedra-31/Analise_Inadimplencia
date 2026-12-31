@@ -5,7 +5,7 @@ library(ggplot2)
 library(tseries)
 
 # Dataset-specific input, transformation, differencing, and evaluation settings.
-input_file <- "data/processed/webvisits_monthly_filtered.csv"
+input_file <- "data/processed/prepared_series/webvisits_monthly_filtered.csv"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "monthly"

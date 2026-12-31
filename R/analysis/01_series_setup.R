@@ -25,7 +25,16 @@ if (length(stale_session_objects)) {
 }
 
 output_dir <- if (exists("output_dir", inherits = TRUE)) output_dir else "data/processed"
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+output_subdirs <- c(
+  prepared_series = "prepared_series",
+  tables = "tables",
+  summaries = "summaries",
+  plots = "plots",
+  reports = "reports"
+)
+for (subdir in output_subdirs) {
+  dir.create(file.path(output_dir, subdir), recursive = TRUE, showWarnings = FALSE)
+}
 
 if (!exists("series_file_prefix", inherits = TRUE) || !nzchar(series_file_prefix)) {
   stop("Workflow must define a non-empty series_file_prefix.")
@@ -37,19 +46,35 @@ if (!exists("series_value_label", inherits = TRUE) || !nzchar(series_value_label
   series_value_label <- "Value"
 }
 
-series_output_path <- function(file_name) {
-  file.path(output_dir, paste0(series_file_prefix, "_", file_name))
+series_output_path <- function(file_name, category = NULL) {
+  subdir <- if (!is.null(category) && category %in% names(output_subdirs)) {
+    output_subdirs[[category]]
+  } else if (grepl("\\.png$", file_name, ignore.case = TRUE)) {
+    output_subdirs[["plots"]]
+  } else if (grepl("\\.csv$", file_name, ignore.case = TRUE)) {
+    output_subdirs[["tables"]]
+  } else if (grepl("\\.txt$", file_name, ignore.case = TRUE)) {
+    output_subdirs[["summaries"]]
+  } else if (grepl("\\.html$", file_name, ignore.case = TRUE)) {
+    output_subdirs[["reports"]]
+  } else {
+    ""
+  }
+
+  target_dir <- if (nzchar(subdir)) file.path(output_dir, subdir) else output_dir
+  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
+  file.path(target_dir, paste0(series_file_prefix, "_", file_name))
 }
 
-# Remove stale generated report/plot/table artifacts for this series prefix
-# (preserving prepared *_filtered.csv input files) so switching Box-Cox modes
-# or stage settings never mixes leftover files into the HTML report.
+# Remove stale generated report/plot/table/summary artifacts for this series prefix
+# (never touching prepared_series/) so switching Box-Cox modes or stage settings
+# never mixes leftover files into the HTML report.
 escaped_prefix <- gsub("([.\\^$|()*+?{}\\[\\]\\\\])", "\\\\\\1", series_file_prefix)
-existing_prefix_files <- list.files(
-  output_dir,
-  pattern = paste0("^", escaped_prefix, "_"),
-  full.names = TRUE
-)
+artifact_dirs <- file.path(output_dir, unname(output_subdirs[c("tables", "summaries", "plots", "reports")]))
+existing_prefix_files <- unlist(lapply(artifact_dirs, function(d) {
+  if (!dir.exists(d)) return(character())
+  list.files(d, pattern = paste0("^", escaped_prefix, "_"), full.names = TRUE)
+}), use.names = FALSE)
 stale_artifacts <- existing_prefix_files[
   grepl(
     paste0(

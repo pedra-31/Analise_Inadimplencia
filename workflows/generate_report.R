@@ -27,7 +27,11 @@ generate_series_report <- function(series_file_prefix,
 
   stage_meta_list <- get_report_stage_metadata()
 
-  all_paths <- list.files(output_dir, full.names = TRUE)
+  artifact_dirs <- file.path(output_dir, c("tables", "summaries", "plots"))
+  all_paths <- unlist(lapply(artifact_dirs, function(d) {
+    if (!dir.exists(d)) return(character())
+    list.files(d, full.names = TRUE)
+  }), use.names = FALSE)
   matching_paths <- all_paths[startsWith(
     basename(all_paths),
     paste0(series_file_prefix, "_")
@@ -130,8 +134,10 @@ generate_series_report <- function(series_file_prefix,
   render_single_figure <- function(path) {
     relative_name <- relative_names[match(path, matching_paths)]
     caption <- humanize_artifact_title(relative_name)
+    # HTML reports live in reports/ and reference charts in ../plots/.
+    img_src <- paste0("../plots/", basename(path))
     paste0(
-      "<figure><img src=\"", escape_html(basename(path)),
+      "<figure><img src=\"", escape_html(img_src),
       "\" alt=\"", escape_html(caption), "\" loading=\"lazy\"><figcaption>",
       escape_html(caption), "</figcaption></figure>"
     )
@@ -231,7 +237,9 @@ generate_series_report <- function(series_file_prefix,
     )
   })
 
-  report_path <- file.path(output_dir, paste0(series_file_prefix, "_relatorio.html"))
+  reports_dir <- file.path(output_dir, "reports")
+  dir.create(reports_dir, recursive = TRUE, showWarnings = FALSE)
+  report_path <- file.path(reports_dir, paste0(series_file_prefix, "_relatorio.html"))
   html_lines <- c(
     "<!doctype html>",
     "<html lang=\"en\">",

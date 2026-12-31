@@ -5,12 +5,12 @@ library(ggplot2)
 library(tseries)
 
 # Dataset-specific input, transformation, differencing, and evaluation settings.
-input_file <- "data/processed/webvisits_filtered.csv"
+input_file <- "data/processed/prepared_series/webvisits_filtered.csv"
 value_column <- "y"
 date_column <- "date"
 date_granularity <- "daily"
-seasonal_frequency <- 7         # weekly cycle on daily data; -1 estimates on training data
-boxcox_transformation <- "none" # options: "none", "auto", "log"
+seasonal_frequency <- -1         # weekly cycle on daily data; -1 estimates on training data
+boxcox_transformation <- "auto" # options: "none", "auto", "log"
 arima_differencing <- 1L        # -1 estimates ARIMA d on post-Box-Cox training data; >= 0 forces d
 seasonal_differencing <- -1L    # -1 estimates SARIMA D at seasonal_frequency; >= 0 forces D
 sarima_differencing <- -1L      # -1 estimates SARIMA d after applying D seasonal differences; >= 0 forces d
