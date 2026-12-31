@@ -197,7 +197,8 @@ if (is_boxcox_applied) {
     subtitle = paste("Final test:", test_size, "observations"),
     y_label = modeling_value_label,
     train_label = "Training (Box-Cox)",
-    test_label = "Final test (Box-Cox)"
+    test_label = "Final test (Box-Cox)",
+    show_intervals = TRUE
   )
   print(test_plot_boxcox)
   save_series_plot(test_plot_boxcox, "08_arima_cross_validation_plot_01_boxcox")
@@ -212,7 +213,8 @@ if (is_boxcox_applied) {
     model_label = best_model_name,
     title = paste("08 | ARIMA CV-selected model (original scale):", best_model_name),
     subtitle = paste("Final test:", test_size, "observations"),
-    y_label = original_value_label
+    y_label = original_value_label,
+    show_intervals = TRUE
   )
   print(test_plot_original)
   save_series_plot(test_plot_original, "08_arima_cross_validation_plot_01_original")
@@ -226,7 +228,8 @@ if (is_boxcox_applied) {
     model_label = best_model_name,
     title = paste("08 | ARIMA CV-selected model:", best_model_name),
     subtitle = paste("Final test:", test_size, "observations"),
-    y_label = original_value_label
+    y_label = original_value_label,
+    show_intervals = TRUE
   )
   print(test_plot_original)
   save_series_plot(test_plot_original, "08_arima_cross_validation_plot_01_original")
