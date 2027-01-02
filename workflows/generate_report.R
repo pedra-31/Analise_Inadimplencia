@@ -195,13 +195,16 @@ generate_series_report <- function(series_file_prefix,
     c(desc_html, formula_html)
   }
 
-  toc_items <- vapply(stage_meta_list, function(meta) {
-    stage_id <- sprintf("stage-%02d", meta$stage)
-    sprintf(
-      "<li><a class=\"toc-link\" href=\"#%s\">%02d. %s</a></li>",
-      stage_id, meta$stage, escape_html(meta$title)
-    )
-  }, character(1))
+  toc_items <- c(
+    vapply(stage_meta_list, function(meta) {
+      stage_id <- sprintf("stage-%02d", meta$stage)
+      sprintf(
+        "<li><a class=\"toc-link\" href=\"#%s\">%02d. %s</a></li>",
+        stage_id, meta$stage, escape_html(meta$title)
+      )
+    }, character(1)),
+    "<li><a class=\"toc-link\" href=\"#references\">References</a></li>"
+  )
 
   sections <- lapply(stage_meta_list, function(meta) {
     stage_num <- meta$stage
@@ -271,6 +274,7 @@ generate_series_report <- function(series_file_prefix,
     "</ul>",
     "</nav>",
     unlist(sections, use.names = FALSE),
+    render_references_section(),
     "</main>",
     "<div id=\"chart-lightbox\" class=\"lightbox\" role=\"dialog\" aria-label=\"Enlarged figure\"><img id=\"chart-lightbox-img\" src=\"\" alt=\"\"></div>",
     "<script>",

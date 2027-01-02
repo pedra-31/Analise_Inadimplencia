@@ -241,8 +241,8 @@ get_report_stage_metadata <- function() {
         "orders for ARIMA and SARIMA to prevent any data leakage."
       ),
       formulas = c(
-        "Box-Cox Transformation" = "$$y_t^{(\\lambda)} = \\begin{cases} \\dfrac{y_t^{\\lambda} - 1}{\\lambda}, & \\lambda \\neq 0 \\\\[6pt] \\ln(y_t), & \\lambda = 0 \\end{cases}$$",
-        "Back-Transformation (Original Scale)" = "$$\\hat{y}_t = \\begin{cases} (\\lambda \\hat{y}_t^{(\\lambda)} + 1)^{1/\\lambda}, & \\lambda \\neq 0 \\\\[6pt] \\exp(\\hat{y}_t^{(\\lambda)}), & \\lambda = 0 \\end{cases}$$"
+        "Box-Cox Transformation (FPP3, Sec. 3.1; forecast::BoxCox)" = "$$w_t = \\begin{cases} \\log(y_t), & \\text{if } \\lambda = 0 \\\\[6pt] \\dfrac{\\operatorname{sign}(y_t)|y_t|^{\\lambda} - 1}{\\lambda}, & \\text{otherwise} \\end{cases}$$",
+        "Back-Transformation (Original Scale)" = "$$\\hat{y}_t = \\begin{cases} \\exp(\\hat{w}_t), & \\text{if } \\lambda = 0 \\\\[6pt] \\operatorname{sign}(\\lambda \\hat{w}_t + 1)\\,|\\lambda \\hat{w}_t + 1|^{1/\\lambda}, & \\text{otherwise} \\end{cases}$$"
       )
     ),
     list(
@@ -255,8 +255,8 @@ get_report_stage_metadata <- function() {
         "When Box-Cox is active, dual-scale plots compare the original and variance-stabilized views."
       ),
       formulas = c(
-        "Additive STL Decomposition" = "$$y_t = T_t + S_t + R_t$$",
-        "Sample Mean & Standard Deviation" = "$$\\bar{y} = \\frac{1}{n}\\sum_{t=1}^{n} y_t, \\qquad s = \\sqrt{\\frac{1}{n-1}\\sum_{t=1}^{n}(y_t - \\bar{y})^2}$$"
+        "Additive STL Decomposition (FPP3, Sec. 3.2)" = "$$y_t = S_t + T_t + R_t$$",
+        "Sample Mean & Standard Deviation" = "$$\\bar{y} = \\frac{1}{T}\\sum_{t=1}^{T} y_t, \\qquad s = \\sqrt{\\frac{1}{T-1}\\sum_{t=1}^{T}(y_t - \\bar{y})^2}$$"
       )
     ),
     list(
@@ -270,8 +270,8 @@ get_report_stage_metadata <- function() {
         "across level, non-seasonal differences, and seasonal differences."
       ),
       formulas = c(
-        "Non-Seasonal & Seasonal Differencing" = "$$\\nabla^d y_t = (1 - B)^d y_t, \\qquad \\nabla_m^D y_t = (1 - B^m)^D y_t$$",
-        "Sample Autocorrelation at Lag k" = "$$\\hat{\\rho}_k = \\frac{\\sum_{t=k+1}^{n}(y_t - \\bar{y})(y_{t-k} - \\bar{y})}{\\sum_{t=1}^{n}(y_t - \\bar{y})^2}$$"
+        "Non-Seasonal & Seasonal Differencing (Backshift Operator B)" = "$$y'_t = (1 - B)^d y_t, \\qquad (1 - B^m)^D y_t$$",
+        "Sample Autocorrelation at Lag k (FPP3, Sec. 2.8)" = "$$r_k = \\frac{\\sum_{t=k+1}^{T}(y_t - \\bar{y})(y_{t-k} - \\bar{y})}{\\sum_{t=1}^{T}(y_t - \\bar{y})^2}$$"
       )
     ),
     list(
@@ -284,7 +284,7 @@ get_report_stage_metadata <- function() {
         "to verify whether a simple parametric trend suffices or stochastic dynamics remain."
       ),
       formulas = c(
-        "Linear Trend Model" = "$$y_t = \\beta_0 + \\beta_1 t + \\varepsilon_t, \\qquad \\varepsilon_t \\sim \\mathcal{N}(0, \\sigma^2)$$"
+        "Linear Trend Model (FPP3, Sec. 7.4)" = "$$y_t = \\beta_0 + \\beta_1 t + \\varepsilon_t, \\qquad \\varepsilon_t \\sim \\mathcal{N}(0, \\sigma^2)$$"
       )
     ),
     list(
@@ -297,8 +297,8 @@ get_report_stage_metadata <- function() {
         "residual white-noise diagnostics, and evaluates the pre-CV benchmark on the holdout set."
       ),
       formulas = c(
-        "State-Space ETS Formulation" = "$$y_t = w(\\mathbf{x}_{t-1}) + r(\\mathbf{x}_{t-1})\\varepsilon_t, \\qquad \\mathbf{x}_t = f(\\mathbf{x}_{t-1}) + g(\\mathbf{x}_{t-1})\\varepsilon_t$$",
-        "Corrected AIC (AICc)" = "$$\\mathrm{AIC}_c = \\mathrm{AIC} + \\frac{2k(k + 1)}{n - k - 1}, \\qquad \\mathrm{AIC} = -2\\ln(\\hat{L}) + 2k$$"
+        "Innovations State-Space ETS Formulation (FPP3, Sec. 8.5)" = "$$y_t = w(\\mathbf{x}_{t-1}) + r(\\mathbf{x}_{t-1})\\varepsilon_t, \\qquad \\mathbf{x}_t = f(\\mathbf{x}_{t-1}) + g(\\mathbf{x}_{t-1})\\varepsilon_t, \\qquad \\varepsilon_t \\sim \\mathrm{NID}(0, \\sigma^2)$$",
+        "Corrected AIC (FPP3, Sec. 8.6)" = "$$\\mathrm{AIC} = -2\\log(L) + 2k, \\qquad \\mathrm{AIC}_c = \\mathrm{AIC} + \\frac{2k(k + 1)}{T - k - 1}$$"
       )
     ),
     list(
@@ -312,7 +312,7 @@ get_report_stage_metadata <- function() {
         "to generate post-selection future forecasts."
       ),
       formulas = c(
-        "Rolling-Origin Error & Origin RMSE" = "$$e_{o,h} = y_{o+h} - \\hat{y}_{o+h \\mid o}, \\qquad \\mathrm{RMSE}_o = \\sqrt{\\frac{1}{H}\\sum_{h=1}^{H} e_{o,h}^2}$$"
+        "Rolling-Origin Forecast Error & Origin RMSE (FPP3, Sec. 5.8 & 5.10)" = "$$e_{t+h} = y_{t+h} - \\hat{y}_{t+h \\mid t}, \\qquad \\mathrm{RMSE}_t = \\sqrt{\\frac{1}{H}\\sum_{h=1}^{H} e_{t+h}^2}$$"
       )
     ),
     list(
@@ -325,8 +325,8 @@ get_report_stage_metadata <- function() {
         "candidates by AIC/BIC, and builds a shortlist for rolling-origin cross-validation."
       ),
       formulas = c(
-        "ARIMA(p, d, q) Lag-Operator Form" = "$$\\phi(B)(1 - B)^d y_t = c + \\theta(B)\\varepsilon_t$$",
-        "AR & MA Polynomials" = "$$\\phi(B) = 1 - \\sum_{i=1}^{p} \\phi_i B^i, \\qquad \\theta(B) = 1 + \\sum_{j=1}^{q} \\theta_j B^j$$"
+        "ARIMA(p, d, q) Backshift Form (FPP3, Sec. 9.5)" = "$$\\phi(B)(1 - B)^d y_t = c + \\theta(B)\\varepsilon_t$$",
+        "AR & MA Polynomials in B" = "$$\\phi(B) = 1 - \\phi_1 B - \\dots - \\phi_p B^p, \\qquad \\theta(B) = 1 + \\theta_1 B + \\dots + \\theta_q B^q$$"
       )
     ),
     list(
@@ -339,7 +339,7 @@ get_report_stage_metadata <- function() {
         "diagnostics, scored once on the final holdout test set, and refit on the full series."
       ),
       formulas = c(
-        "Pooled Cross-Validation RMSE & MAE" = "$$\\mathrm{RMSE}_{\\mathrm{CV}} = \\sqrt{\\frac{1}{N}\\sum_{o,h} e_{o,h}^2}, \\qquad \\mathrm{MAE}_{\\mathrm{CV}} = \\frac{1}{N}\\sum_{o,h} |e_{o,h}|$$"
+        "Pooled Cross-Validation RMSE & MAE (FPP3, Sec. 5.8)" = "$$\\mathrm{RMSE}_{\\mathrm{CV}} = \\sqrt{\\operatorname{mean}(e_{t+h}^2)}, \\qquad \\mathrm{MAE}_{\\mathrm{CV}} = \\operatorname{mean}(|e_{t+h}|)$$"
       )
     ),
     list(
@@ -352,7 +352,7 @@ get_report_stage_metadata <- function() {
         "d on the seasonally differenced training series to avoid over-differencing."
       ),
       formulas = c(
-        "Multiplicative SARIMA(p, d, q)(P, D, Q)[m]" = "$$\\phi(B)\\Phi(B^m)(1 - B)^d(1 - B^m)^D y_t = c + \\theta(B)\\Theta(B^m)\\varepsilon_t$$"
+        "Seasonal ARIMA(p, d, q)(P, D, Q)[m] (FPP3, Sec. 9.9)" = "$$\\phi(B)\\Phi(B^m)(1 - B)^d(1 - B^m)^D y_t = c + \\theta(B)\\Theta(B^m)\\varepsilon_t$$"
       )
     ),
     list(
@@ -365,7 +365,7 @@ get_report_stage_metadata <- function() {
         "and refits the fixed specification on the full series for multi-step future forecasting."
       ),
       formulas = c(
-        "Holdout Test Error & Ljung-Box Q Statistic" = "$$e_t = y_t - \\hat{y}_t, \\qquad Q(K) = n(n + 2)\\sum_{k=1}^{K}\\frac{\\hat{\\rho}_k^2}{n - k}$$"
+        "Holdout Forecast Error & Ljung-Box Q* Statistic (FPP3, Sec. 5.4)" = "$$e_{T+h} = y_{T+h} - \\hat{y}_{T+h \\mid T}, \\qquad Q^* = T(T + 2)\\sum_{k=1}^{\\ell}(T - k)^{-1} r_k^2$$"
       )
     )
   )
@@ -783,6 +783,31 @@ render_cv_by_horizon_tabset <- function(table_data, title, tabset_id) {
   )
 }
 
+# ------------------------------------------------------------
+# 3.5. Bibliography / References section
+# ------------------------------------------------------------
+
+render_references_section <- function() {
+  paste0(
+    "<section class=\"stage references-section\" id=\"references\">",
+    "<div class=\"stage-header\"><h2>References</h2></div>",
+    "<p class=\"table-note\">Mathematical notation and forecasting methodology follow Hyndman &amp; Athanasopoulos (FPP3), with Box-Cox transformations grounded in Box &amp; Cox (1964) and the R <code>forecast</code> package.</p>",
+    "<ul class=\"references-list\">",
+    "<li><strong>Box-Cox Transformation (Foundational Paper):</strong> ",
+    "Box, G. E. P., &amp; Cox, D. R. (1964). <em>An Analysis of Transformations</em>. ",
+    "Journal of the Royal Statistical Society: Series B (Methodological), 26(2), 211&ndash;252.</li>",
+    "<li><strong>Box-Cox Implementation in R (<code>forecast</code> package):</strong> ",
+    "Hyndman, R. J., Athanasopoulos, G., Bergmeir, C., Caceres, G., Chhay, L., O&apos;Hara-Wild, M., Petropoulos, F., Razbash, S., Wang, E., &amp; Yasmeen, F. ",
+    "<em>forecast (v9.0.1): Box-Cox Transformation (<code>BoxCox</code>, <code>InvBoxCox</code>, <code>BoxCox.lambda</code>)</em>. RDocumentation. ",
+    "<a href=\"https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/BoxCox\" target=\"_blank\" rel=\"noopener noreferrer\">https://www.rdocumentation.org/packages/forecast/versions/9.0.1/topics/BoxCox</a></li>",
+    "<li><strong>Time Series Analysis &amp; Forecasting Reference:</strong> ",
+    "Hyndman, R. J., &amp; Athanasopoulos, G. (2021). <em>Forecasting: Principles and Practice</em> (3rd ed.). OTexts: Melbourne, Australia. ",
+    "<a href=\"https://otexts.com/fpp3/\" target=\"_blank\" rel=\"noopener noreferrer\">https://otexts.com/fpp3/</a></li>",
+    "</ul>",
+    "</section>"
+  )
+}
+
 # ============================================================
 # 4. QUARTO-INSPIRED CSS, KATEX HEAD, AND VANILLA JS
 # ============================================================
@@ -892,6 +917,10 @@ build_quarto_style_css <- function() {
     ".lightbox.open { display: flex; }",
     ".lightbox img { max-width: 95vw; max-height: 90vh; border-radius: 0; box-shadow: 0 20px 50px rgba(0,0,0,0.45); background: #fff; }",
     ".empty-note { color: var(--text-muted); font-style: italic; font-size: 0.9rem; }",
+    ".references-list { margin: 0.75rem 0 0; padding-left: 1.35rem; }",
+    ".references-list li { margin: 0.55rem 0; font-size: 0.93rem; line-height: 1.55; }",
+    ".references-list a { color: var(--accent); text-decoration: none; word-break: break-word; }",
+    ".references-list a:hover { text-decoration: underline; }",
     ".error { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; padding: 0.6rem 0.85rem; border-radius: 0; }",
     "@media (max-width: 768px) {",
     "  .main-content { padding: 1.5rem 1rem 3rem; }",
