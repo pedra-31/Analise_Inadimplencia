@@ -172,21 +172,23 @@ horizon_long <- reshape(
   direction = "long"
 )
 
-ggplot(
+cv_horizon_plot <- ggplot(
   horizon_long,
-  aes(x = horizon, y = rmse, group = model, linetype = model)
+  aes(x = horizon, y = rmse, color = model, group = model)
 ) +
-  geom_line(linewidth = 0.8) +
-  geom_point() +
+  geom_line() +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = seq_len(cv_horizon)) +
   labs(
     title = paste("06 | ETS rolling-origin CV:", series_name),
     subtitle = paste("Horizon:", cv_horizon, "| Valid origins:", nrow(rmse_by_origin)),
     x = "Forecast horizon (steps)",
-    y = "RMSE",
-    linetype = NULL
+    y = "RMSE across origins",
+    color = "Model"
   ) +
   theme_minimal()
-save_last_series_plot("06_ets_cross_validation_plot_01")
+print(cv_horizon_plot)
+save_series_plot(cv_horizon_plot, "06_ets_cross_validation_plot_01")
 
 # ============================================================
 # 3. SINGLE EVALUATION ON UNTOUCHED FINAL TEST SET

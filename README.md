@@ -28,6 +28,3 @@ Save every R source file as **UTF-8 without BOM**. R on this setup rejects UTF-8
 ## Dependencies
 
 Install the R packages `forecast`, `ggplot2`, `dplyr`, and `tseries` before running the workflows.
-
-
-bug do tempo X; manter 2 visualizações X; tirar grafico da transformada; residuo no transformado, o resto na escala original X; graficos coloridos; wide format TESTES DE CV E BUSCA DE ARIMA E SARIMA X; SEM p q e d na tabela; Quebrar 01 em 2 X;
