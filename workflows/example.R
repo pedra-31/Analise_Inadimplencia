@@ -1,68 +1,67 @@
-# GUIA PARA CRIAR UM NOVO WORKFLOW
+# GUIDE FOR CREATING A NEW WORKFLOW
 #
-# Este arquivo e uma referencia para montar um workflow em workflows/.
-# Copie os trechos necessarios para um novo arquivo, preencha os caminhos e
-# parametros da sua serie e execute o novo workflow a partir da raiz do projeto.
-# Os trechos abaixo estao comentados de proposito: este guia nao executa analises.
+# Use this reference template to configure a new dataset entry point in workflows/.
+# Copy the blocks below into a new script, adjust dataset-specific settings, and
+# run it from the repository root. All code lines below remain commented out on
+# purpose so this template never executes analyses directly.
 #
-# 1. Carregue os pacotes usados pelos scripts de R/analysis/.
+# Note: in R/analysis/01_series_setup.R, the variables `configured_future_horizon`
+# and `configured_seasonal_frequency` are internal snapshots of `future_horizon`
+# and `seasonal_frequency`; configure `future_horizon` and `seasonal_frequency`
+# in your workflow script instead.
+#
+# 1. Load required packages used across R/analysis/.
 # library(dplyr)
 # library(forecast)
 # library(ggplot2)
 # library(tseries)
 #
-# 2. Configure a entrada e os metadados da serie.
-# input_file <- "data/processed/minha_serie.csv" # CSV preparado
-# value_column <- "y"                            # coluna numerica a modelar
-# date_column <- "date"                          # coluna de data, se houver
-# series_start <- c(2020, 1)                      # inicio: ano e periodo
-# series_frequency <- 12                          # observacoes por ano
-# seasonal_frequency <- 12                        # inteiro > 0 fixa; -1 estima no treino
-# seasonal_frequency_configured <- seasonal_frequency # preservar flag original para relatorio
-# series_name <- "Minha serie"                   # titulos dos graficos
-# series_value_label <- "Valor"                  # rotulo do eixo vertical
+# 2. Configure dataset input, calendar metadata, and output identifiers.
+# input_file <- "data/processed/prepared_series/my_series_filtered.csv" # required: path to prepared CSV
+# value_column <- "y"                                    # required: numeric target column
+# date_column <- "date"                                  # required when date_granularity != "manual"
+# date_granularity <- "monthly"                          # optional (default "manual"): "daily", "weekly", "monthly", "quarterly", "yearly", "manual"
+# series_name <- "My series"                             # required: display name in plots and report
+# series_value_label <- "Value"                          # optional (default "Value"): y-axis label
+# series_file_prefix <- "my_series"                      # required: prefix for generated files
+# output_dir <- "data/processed"                         # optional (default "data/processed"): output directory
 #
-# Para dados diarios com datas consecutivas, use series_frequency <- 365,
-# seasonal_frequency <- 7 (ciclo semanal) e derive series_start da primeira
-# data usando ano e dia do ano. Confira as datas antes de criar o objeto ts.
+# 3. Configure seasonality, Box-Cox transformation, and differencing flags.
+# seasonal_frequency <- 12        # required: positive integer fixes seasonal period; -1 estimates on training data
+# boxcox_transformation <- "none" # optional (default "none"): "none", "auto", or "log" (applied BEFORE differencing)
+# arima_differencing <- -1L       # optional (default -1L): -1 estimates ARIMA d on post-Box-Cox training data; >= 0 forces d (legacy fallback: nonseasonal_differencing)
+# seasonal_differencing <- -1L    # optional (default -1L): -1 estimates SARIMA D at seasonal_frequency; >= 0 forces D
+# sarima_differencing <- -1L      # optional (default -1L): -1 estimates SARIMA d after applying D seasonal differences; >= 0 forces d
 #
-# nonseasonal_differencing <- 2        # -1 estima d automaticamente; inteiro >= 0 força d
+# 4. Configure holdout test ratio, future forecast horizon, and CV shortlist sizes.
+# test_ratio <- 0.15              # required: proportion reserved for final holdout test (0 < test_ratio < 1)
+# future_horizon <- -1L           # optional (default -1L): -1 uses default (30 daily, 12 monthly, 2 * seasonal_frequency other); > 0 overrides
+# pre_cv_model_count <- 12L       # optional (default 12L): number of top models kept in initial grid analysis
+# cv_model_count <- 8L            # optional (default 8L): number of top models evaluated in rolling-origin CV
+# max_cv_origins <- 8L            # optional (default 8L): maximum number of rolling-origin CV folds
 #
-# 3. Configure nomes de saida e tamanhos das listas de modelos.
-# n_modelos_pre_cv <- 12 # candidatos levados da analise inicial para refinamento
-# n_modelos_cv <- 8      # candidatos enviados a validacao cruzada
-# series_file_prefix <- "minha_serie" # prefixo dos CSVs em data/processed/
-# series_output_path <- function(file_name) {
-#   file.path("data/processed", paste0(series_file_prefix, "_", file_name))
-# }
-# source(file.path("R", "utils", "plot_output.R"), local = .GlobalEnv)
-# source(file.path("R", "utils", "report_output.R"), local = .GlobalEnv)
+# 5. Optional advanced length guards.
+# min_train_size <- 24L           # optional: overrides minimum training observations (default: max(8L, 2L * seasonal_frequency) if seasonal_frequency > 0, else 8L)
+# min_series_length <- 25L        # optional: overrides minimum total series length (default: min_train_size + 1L)
 #
-# 4. Le, valida as datas diarias consecutivas e monta a serie temporal.
-# serie_dados <- read.csv(input_file, stringsAsFactors = FALSE)
-# stopifnot(value_column %in% names(serie_dados))
-# serie_inadp <- serie_dados # nome historico esperado pelo script de regressao
-# serie_inadp$y <- as.numeric(serie_dados[[value_column]])
-# ts_serie <- ts(serie_inadp$y, start = series_start,
-#                frequency = series_frequency)
-# n_serie <- length(ts_serie)
-# A etapa 01 cria ts_treino e resolve seasonal_frequency com essa serie.
-#
-# 5. Separa teste final e define a validacao temporal.
-# n_teste <- floor(n_serie * 0.15) # pontos finais reservados para avaliacao
-# n_treino <- n_serie - n_teste
-# n_cv_origins_max <- 8            # maximo de origens; demais parametros sao calculados na etapa 01
-#
-# 6. Executa os scripts na ordem: cada etapa usa objetos produzidos antes.
-# scripts <- c("01_series_analysis.R", "02_regression_model_analysis.R",
-#              "03_ETS_analysis.R", "04_ETS_cross_validation_analysis.R",
-#              "05_ARIMA_analysis.R", "06_ARIMA_cross_validation.R",
-#              "07_SARIMA_analysis.R", "08_SARIMA_cross_validation.R")
-# for (script in scripts) {
-#   source(file.path("R", "analysis", script), local = .GlobalEnv)
+# 6. Run the ordered 10-stage analysis pipeline and HTML report generator.
+# Stage 01 builds companion Date vectors, ts(..., frequency = seasonal_frequency),
+# the one-time Box-Cox bundle, post-Box-Cox ARIMA/SARIMA differencing orders,
+# and temporal cross-validation parameters.
+# analysis_stages <- c(
+#   "01_series_setup.R",
+#   "02_full_series_overview.R",
+#   "03_stationarity_and_differencing.R",
+#   "04_regression_model_analysis.R",
+#   "05_ets_analysis.R",
+#   "06_ets_cross_validation.R",
+#   "07_arima_analysis.R",
+#   "08_arima_cross_validation.R",
+#   "09_sarima_analysis.R",
+#   "10_sarima_cross_validation.R"
+# )
+# for (stage_script in analysis_stages) {
+#   source(file.path("R", "analysis", stage_script), local = .GlobalEnv, print.eval = TRUE)
 # }
 # source(file.path("workflows", "generate_report.R"), local = .GlobalEnv)
 # generate_series_report(series_file_prefix, series_name)
-#
-# Ajuste os parametros ao calendario e ao tamanho da serie. Verifique os nomes
-# dos objetos usados pelos scripts de analise antes de adicionar um workflow.

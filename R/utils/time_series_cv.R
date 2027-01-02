@@ -1,126 +1,126 @@
-# Executa validacao cruzada temporal com janela expansiva para varios modelos.
-# A cada origem, ajusta e gera uma previsao de horizonte h usando somente os
-# dados anteriores a essa origem. Retorna os erros por modelo, origem e passo.
-#
-# Entradas:
-#   serie_treino: serie temporal usada na CV, sem o periodo reservado para teste.
-#   modelos: data.frame com uma linha por modelo e as respectivas especificacoes.
-#   initial: numero de observacoes da serie_treino usadas antes da primeira origem.
-#   h: quantidade de passos previstos em cada origem.
-#   n_origins: quantidade de pontos usada para distribuir as origens entre
-#               initial e o ultimo ponto que ainda permite prever h passos.
-#   ajustar_prever: funcao(y, especificacao, h) que ajusta o modelo e devolve
-#                   exatamente h valores previstos para a serie y.
-#   coluna_nome: nome da coluna de modelos que identifica cada modelo no resultado.
-#   preservar_ts: TRUE para criar cada janela com window() e preservar frequencia;
-#                 FALSE para selecionar os dados anteriores usando indices.
-#
-# Saida:
-#   Lista com erros (array modelo x origem x horizonte; NA em falhas) e origens
-#   (indices das observacoes que encerram cada janela de treino).
+# ============================================================
+# 1. EXPANDING-WINDOW TEMPORAL CROSS-VALIDATION
+# ============================================================
 
-executar_cv_temporal <- function(
-  serie_treino, 
-  modelos, 
-  initial, 
-  h,
-  n_origins, 
-  ajustar_prever,
-  coluna_nome = "nome",
-  preservar_ts = FALSE
+# ------------------------------------------------------------
+# 1.1. Input validation and rolling-origin evaluation
+# ------------------------------------------------------------
+
+# Run expanding-window temporal cross-validation across multiple candidate models.
+# At each forecast origin, fits each candidate strictly on observations up to that
+# origin and collects multi-step forecast errors over 1..horizon.
+run_rolling_origin_cv <- function(
+  train_series,
+  candidate_models,
+  initial_window,
+  horizon,
+  origin_count,
+  fit_and_forecast,
+  model_name_col = "model",
+  preserve_ts = FALSE
 ) {
+  train_length <- length(train_series)
 
-  n_treino <- length(serie_treino)
+  if (length(initial_window) != 1L || is.na(initial_window) ||
+      initial_window < 1L || initial_window != as.integer(initial_window)) {
+    stop("initial_window must be a positive integer.")
+  }
+  if (length(horizon) != 1L || is.na(horizon) ||
+      horizon < 1L || horizon != as.integer(horizon)) {
+    stop("horizon must be a positive integer.")
+  }
+  if (length(origin_count) != 1L || is.na(origin_count) ||
+      origin_count < 1L || origin_count != as.integer(origin_count)) {
+    stop("origin_count must be a positive integer.")
+  }
+  if (train_length < initial_window + horizon) {
+    stop("Training series is too short for the selected initial_window and horizon.")
+  }
+  if (!is.data.frame(candidate_models) || !nrow(candidate_models) ||
+      !model_name_col %in% names(candidate_models)) {
+    stop("candidate_models must be a non-empty data.frame containing model_name_col.")
+  }
+  if (!is.function(fit_and_forecast)) {
+    stop("fit_and_forecast must be a function.")
+  }
 
-  if (length(initial) != 1 || is.na(initial) || initial < 1 ||
-      initial != as.integer(initial)) {
-    stop("initial deve ser um inteiro positivo.")
-  }
-  if (length(h) != 1 || is.na(h) || h < 1 || h != as.integer(h)) {
-    stop("h deve ser um inteiro positivo.")
-  }
-  if (length(n_origins) != 1 || is.na(n_origins) || n_origins < 1 ||
-      n_origins != as.integer(n_origins)) {
-    stop("n_origins deve ser um inteiro positivo.")
-  }
-  if (n_treino < initial + h) {
-    stop("Serie de treino curta demais para initial e h escolhidos.")
-  }
-  if (!is.data.frame(modelos) || !nrow(modelos) ||
-      !coluna_nome %in% names(modelos)) {
-    stop("modelos deve ser um data.frame nao vazio com a coluna de nomes.")
-  }
-  if (!is.function(ajustar_prever)) {
-    stop("ajustar_prever deve ser uma funcao.")
-  }
-
-  # Mantem a mesma geracao de origens usada originalmente nos scripts 06 e 08.
-  # unique() remove repeticoes que podem surgir apos arredondar a sequencia.
-  origens <- unique(round(seq(
-    initial,
-    n_treino - h,
-    length.out = as.integer(n_origins)
+  # Space origins evenly across [initial_window, train_length - horizon];
+  # unique() removes duplicates when rounding on short training windows.
+  cv_origins <- unique(round(seq(
+    initial_window,
+    train_length - horizon,
+    length.out = as.integer(origin_count)
   )))
-  nomes <- as.character(modelos[[coluna_nome]])
-  erros <- array(
+  model_names <- as.character(candidate_models[[model_name_col]])
+
+  cv_errors <- array(
     NA_real_,
-    dim = c(nrow(modelos), length(origens), as.integer(h)),
+    dim = c(nrow(candidate_models), length(cv_origins), as.integer(horizon)),
     dimnames = list(
-      modelo = nomes,
-      origem = paste0("origem_", origens),
-      horizonte = paste0("h", seq_len(h))
+      model = model_names,
+      origin = paste0("origin_", cv_origins),
+      horizon = paste0("h", seq_len(horizon))
     )
   )
 
-  total_ajustes <- nrow(modelos) * length(origens)
-  contador_ajustes <- 0L
+  total_evaluations <- nrow(candidate_models) * length(cv_origins)
+  evaluation_counter <- 0L
 
-  for (m in seq_len(nrow(modelos))) {
-    for (i in seq_along(origens)) {
-      origem <- origens[i]
-      previsao_valida <- FALSE
-      treino_origem <- if (preservar_ts) {
-        window(serie_treino, end = time(serie_treino)[origem])
+  for (model_idx in seq_len(nrow(candidate_models))) {
+    for (origin_idx in seq_along(cv_origins)) {
+      origin_point <- cv_origins[origin_idx]
+      has_valid_forecast <- FALSE
+
+      # preserve_ts = TRUE uses window() so forecast::ets() retains ts frequency;
+      # preserve_ts = FALSE uses integer indexing to avoid floating-point time()
+      # rounding issues in forecast::Arima() on high-frequency series (e.g., 365).
+      origin_train_slice <- if (preserve_ts) {
+        window(train_series, end = time(train_series)[origin_point])
       } else {
-        serie_treino[seq_len(origem)]
+        train_series[seq_len(origin_point)]
       }
-      observado <- as.numeric(
-        serie_treino[(origem + 1L):(origem + h)]
+
+      observed_values <- as.numeric(
+        train_series[(origin_point + 1L):(origin_point + horizon)]
       )
-      previsto <- tryCatch(
-        as.numeric(ajustar_prever(
-          treino_origem,
-          modelos[m, , drop = FALSE],
-          h
+
+      predicted_values <- tryCatch(
+        as.numeric(fit_and_forecast(
+          origin_train_slice,
+          candidate_models[model_idx, , drop = FALSE],
+          horizon
         )),
-        error = function(e) {
+        error = function(err) {
           message(
-            "Falha em ", nomes[m], " na origem ", origem, ": ",
-            conditionMessage(e)
+            "Fit failed for ", model_names[model_idx],
+            " at origin ", origin_point, ": ",
+            conditionMessage(err)
           )
           NULL
         }
       )
 
-      if (!is.null(previsto) && length(previsto) == h &&
-          length(observado) == h) {
-        erros[m, i, ] <- observado - previsto
-        previsao_valida <- TRUE
-      } else if (!is.null(previsto)) {
+      if (!is.null(predicted_values) &&
+          length(predicted_values) == horizon &&
+          length(observed_values) == horizon) {
+        cv_errors[model_idx, origin_idx, ] <- observed_values - predicted_values
+        has_valid_forecast <- TRUE
+      } else if (!is.null(predicted_values)) {
         message(
-          "Previsao invalida para ", nomes[m], " na origem ", origem,
-          ": esperado horizonte de ", h, " passos."
+          "Invalid forecast length for ", model_names[model_idx],
+          " at origin ", origin_point,
+          ": expected ", horizon, " steps."
         )
       }
 
-      contador_ajustes <- contador_ajustes + 1
+      evaluation_counter <- evaluation_counter + 1L
       message(
-        "Avaliacao ", contador_ajustes, "/", total_ajustes,
-        " concluida: ", nomes[m], ", origem ", origem,
-        if (previsao_valida) " (previsao valida)." else " (sem previsao valida)."
+        "CV evaluation ", evaluation_counter, "/", total_evaluations,
+        " completed: ", model_names[model_idx], ", origin ", origin_point,
+        if (has_valid_forecast) " (valid forecast)." else " (no valid forecast)."
       )
     }
   }
 
-  list(erros = erros, origens = origens)
+  list(errors = cv_errors, origins = cv_origins)
 }

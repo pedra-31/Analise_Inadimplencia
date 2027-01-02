@@ -1,36 +1,57 @@
-# Agrega as visitas diarias para obter o total de visitas por mes.
-input_file <- "data/processed/webvisits_filtered.csv"
-output_file <- "data/processed/webvisits_monthly_filtered.csv"
+# Aggregate daily unique website visits from the raw source file into monthly totals.
+input_file <- "data/raw/daily-website-visitors.xls"
+output_file <- "data/processed/prepared_series/webvisits_monthly_filtered.csv"
 
-if (!file.exists(input_file)) stop("Arquivo tratado nao encontrado: ", input_file)
-
-dados <- read.csv(input_file, stringsAsFactors = FALSE)
-colunas_necessarias <- c("date", "y")
-faltantes <- setdiff(colunas_necessarias, names(dados))
-if (length(faltantes)) {
-  stop("Colunas ausentes no arquivo de entrada: ", paste(faltantes, collapse = ", "))
+if (!file.exists(input_file)) {
+  stop("Raw input file not found: ", input_file)
 }
 
-datas <- as.Date(dados$date)
-valores <- as.numeric(dados$y)
-if (!nrow(dados) || anyNA(datas) || anyNA(valores) || any(!is.finite(valores))) {
-  stop("O arquivo de entrada contem datas ou valores invalidos.")
-}
-if (anyDuplicated(datas)) stop("Existem datas duplicadas no arquivo de entrada.")
-ordem <- order(datas)
-datas <- datas[ordem]
-valores <- valores[ordem]
-if (length(datas) > 1 && any(as.integer(diff(datas)) != 1L)) {
-  stop("A serie de entrada precisa ter uma observacao para cada dia consecutivo.")
+# Despite the .xls extension, the source dataset is comma-separated text.
+raw_data <- read.csv(
+  input_file,
+  sep = ",",
+  header = TRUE,
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+required_columns <- c("Date", "Unique.Visits")
+missing_columns <- setdiff(required_columns, names(raw_data))
+if (length(missing_columns)) {
+  stop("Missing columns in raw file: ", paste(missing_columns, collapse = ", "))
 }
 
-mes <- format(datas, "%Y-%m")
-totais <- aggregate(valores, by = list(mes = mes), FUN = sum)
-primeiro_dia_mes <- as.Date(paste0(totais$mes, "-01"))
-serie_mensal <- data.frame(date = primeiro_dia_mes, y = totais$x)
-serie_mensal <- serie_mensal[order(serie_mensal$date), ]
-row.names(serie_mensal) <- NULL
+clean_visits <- gsub(",", "", raw_data[["Unique.Visits"]], fixed = TRUE)
+daily_series <- data.frame(
+  date = as.Date(raw_data$Date, format = "%m/%d/%Y"),
+  y = as.numeric(clean_visits)
+)
+daily_series <- daily_series[complete.cases(daily_series), ]
+daily_series <- daily_series[order(daily_series$date), ]
+
+if (!nrow(daily_series) || any(!is.finite(daily_series$y))) {
+  stop("Raw file contains no valid finite observations.")
+}
+if (anyDuplicated(daily_series$date)) {
+  stop("Duplicate dates found in raw file.")
+}
+if (length(daily_series$date) > 1L && any(as.integer(diff(daily_series$date)) != 1L)) {
+  stop("Series must contain consecutive daily observations.")
+}
+
+year_month <- format(daily_series$date, "%Y-%m")
+monthly_totals <- aggregate(daily_series$y, by = list(year_month = year_month), FUN = sum)
+month_start_dates <- as.Date(paste0(monthly_totals$year_month, "-01"))
+
+monthly_series <- data.frame(
+  date = month_start_dates,
+  y = monthly_totals$x
+)
+monthly_series <- monthly_series[order(monthly_series$date), ]
+
+# Drop the first and last months because they contain partial daily coverage.
+monthly_series <- monthly_series[-c(1L, nrow(monthly_series)), ]
+row.names(monthly_series) <- NULL
 
 dir.create(dirname(output_file), recursive = TRUE, showWarnings = FALSE)
-write.csv(serie_mensal, output_file, row.names = FALSE)
-message("Serie mensal salva em ", output_file, " (", nrow(serie_mensal), " meses).")
+write.csv(monthly_series, output_file, row.names = FALSE)
+message("Monthly series saved to ", output_file, " (", nrow(monthly_series), " months).")
